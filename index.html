@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FocusGuard for Android — Stay Locked In</title>
-  <meta name="description" content="FocusGuard for Android v1.1.1.0 — Accurate screen time tracking, recurring app block schedules, Focus Mode, Study-Only YouTube, and event reminders. 100% private and on-device.">
-  <meta name="theme-color" content="#F3EFE7">
+  <title>Focus-Guard for Android — Screen Time, Focus Mode &amp; App Blocker</title>
+  <meta name="description" content="Focus-Guard for Android v1.1.1.0 — Track where your time goes, run focused work sprints, set automatic app schedules, keep YouTube strictly on study topics, and block distracting websites and apps locally on your phone.">
+  <meta name="theme-color" content="#0D0705">
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "FocusGuard for Android",
+    "name": "Focus-Guard for Android",
     "operatingSystem": "Android 8.0+",
     "applicationCategory": "ProductivityApplication",
     "softwareVersion": "1.1.1.0",
@@ -32,29 +32,27 @@
 
   <style>
     :root {
-      --bg: #F3EFE7;
-      --surface: #FFFFFF;
-      --surface-2: #F7F2EA;
-      --track: #F3E7DC;
-      --border: #E8DFD2;
-      --text: #2F2620;
-      --muted: #8C7C6F;
-      --accent: #C9683A;
-      --accent-dark: #A95027;
-      --espresso: #30241D;
-      --success: #2E8555;
-      --shadow: 0 18px 44px rgba(47, 38, 32, 0.06);
+      --bg: #0D0705;
+      --bg-glow: #2A1308;
+      --surface: #150C08;
+      --surface-2: #1C100B;
+      --border: #2F1D14;
+      --text: #F6F4F1;
+      --muted: #A99586;
+      --accent: #FF8A1F;
+      --accent-start: #D45814;
+      --accent-end: #A9380D;
+      --success: #34D399;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html { scroll-behavior: smooth; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
       background:
-        radial-gradient(circle at 90% 8%, rgba(201, 104, 58, 0.08), transparent 38%),
-        radial-gradient(circle at 10% 92%, rgba(231, 218, 203, 0.65), transparent 42%),
+        radial-gradient(circle at 75% 22%, rgba(212, 88, 20, 0.16), transparent 44%),
+        radial-gradient(circle at 12% 10%, rgba(169, 56, 13, 0.12), transparent 36%),
         var(--bg);
       color: var(--text);
       line-height: 1.55;
@@ -63,9 +61,9 @@
 
     .container {
       width: 100%;
-      max-width: 1040px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 0 22px;
+      padding: 0 28px;
     }
 
     /* Nav */
@@ -73,18 +71,18 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(243, 239, 231, 0.82);
+      background: rgba(13, 7, 5, 0.84);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(232, 223, 210, 0.7);
+      border-bottom: 1px solid rgba(47, 29, 20, 0.65);
     }
 
     .nav-inner {
-      height: 64px;
+      height: 68px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 20px;
     }
 
     .brand {
@@ -98,344 +96,272 @@
       letter-spacing: -0.02em;
     }
 
-    .logo-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #D9794A, #B85428);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      box-shadow: 0 6px 14px rgba(201, 104, 58, 0.25);
-    }
-
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 26px;
     }
 
     .nav-links a {
       text-decoration: none;
       color: var(--muted);
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 500;
       transition: color 0.18s ease;
     }
 
     .nav-links a:hover { color: var(--text); }
 
-    .nav-cta {
-      background: var(--espresso);
-      color: #FFFFFF !important;
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 13px !important;
-    }
-
     /* Hero */
     .hero {
-      padding: 64px 0 48px;
+      padding: 88px 0 76px;
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       align-items: center;
-      gap: 44px;
+      gap: 54px;
     }
 
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: rgba(212, 88, 20, 0.12);
+      border: 1px solid rgba(255, 138, 31, 0.28);
+      color: #FDBA74;
       padding: 6px 14px;
       border-radius: 999px;
       font-size: 12.5px;
       font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 18px;
+      margin-bottom: 22px;
     }
 
-    .dot {
-      width: 8px;
-      height: 8px;
+    .badge-dot {
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--success);
     }
 
     h1 {
-      font-size: clamp(38px, 5vw, 56px);
+      font-size: clamp(40px, 5.2vw, 60px);
       line-height: 1.06;
       letter-spacing: -0.03em;
-      font-weight: 700;
-      margin-bottom: 16px;
+      font-weight: 800;
+      margin-bottom: 22px;
     }
 
-    h1 .script {
-      color: var(--accent);
-      font-family: Georgia, "Times New Roman", serif;
-      font-style: italic;
-      font-weight: 600;
-    }
-
-    .hero p {
+    .hero-copy {
       color: var(--muted);
       font-size: 17px;
-      max-width: 500px;
-      margin-bottom: 28px;
+      max-width: 520px;
+      line-height: 1.62;
+      margin-bottom: 30px;
     }
 
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      align-items: center;
+      margin-bottom: 18px;
     }
 
     .btn-primary {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      gap: 9px;
-      background: var(--espresso);
+      gap: 10px;
+      background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
       color: #FFFFFF;
       text-decoration: none;
-      padding: 14px 26px;
-      border-radius: 999px;
+      padding: 13px 24px;
+      border-radius: 12px;
       font-weight: 700;
       font-size: 15px;
-      transition: transform 0.16s ease, opacity 0.16s ease;
+      border: 1px solid rgba(255, 152, 64, 0.45);
+      box-shadow: 0 12px 28px rgba(212, 88, 20, 0.28);
+      transition: transform 0.16s ease, filter 0.16s ease;
     }
 
-    .btn-primary:hover { transform: translateY(-1px); opacity: 0.94; }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
 
     .btn-secondary {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
       gap: 8px;
       background: var(--surface);
       color: var(--text);
-      border: 1px solid var(--border);
       text-decoration: none;
-      padding: 14px 22px;
-      border-radius: 999px;
+      padding: 13px 22px;
+      border-radius: 12px;
       font-weight: 600;
-      font-size: 15px;
-      transition: background 0.16s ease;
-    }
-
-    .btn-secondary:hover { background: var(--surface-2); }
-
-    .meta-note {
-      margin-top: 14px;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    /* Phone Mockup */
-    .phone-card {
-      background: var(--surface);
+      font-size: 14.5px;
       border: 1px solid var(--border);
-      border-radius: 34px;
-      padding: 26px 22px;
-      max-width: 320px;
-      width: 100%;
-      margin: 0 auto;
-      box-shadow: var(--shadow);
+      transition: background 0.16s ease, border-color 0.16s ease;
     }
 
-    .phone-top {
+    .btn-secondary:hover {
+      background: var(--surface-2);
+      border-color: rgba(255, 138, 31, 0.35);
+    }
+
+    .meta-line {
       font-size: 13px;
       color: var(--muted);
-      margin-bottom: 2px;
+      line-height: 1.6;
     }
 
-    .phone-title {
-      font-size: 23px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 18px;
+    .meta-line a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
-    .ring-box {
-      background: var(--surface-2);
-      border-radius: 24px;
-      padding: 22px 16px;
-      text-align: center;
-      margin-bottom: 14px;
+    /* Right Hero Card (matches Windows FocusGuard card) */
+    .preview-shell {
+      background: linear-gradient(145deg, rgba(28, 16, 11, 0.92), rgba(14, 10, 9, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 138, 31, 0.05);
     }
 
-    .ring-svg {
-      width: 156px;
-      height: 156px;
-      display: block;
-      margin: 0 auto 10px;
+    .preview-inner {
+      background: linear-gradient(145deg, #16181F 0%, #0E1015 100%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 14px;
+      padding: 58px 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
     }
 
-    .ring-caption {
-      font-size: 13.5px;
-      color: var(--muted);
-    }
-
-    .ring-left {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--success);
-      margin-top: 3px;
-    }
-
-    .mini-grid {
+    .shield-box {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #1E2129, #13151B);
+      border: 1px solid rgba(255, 255, 255, 0.09);
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 14px;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 30px rgba(0, 0, 0, 0.45);
     }
 
-    .mini-tile {
-      background: var(--surface-2);
-      border-radius: 18px;
-      padding: 14px;
-    }
-
-    .mini-tile strong {
-      display: block;
-      font-size: 22px;
-      line-height: 1.15;
-    }
-
-    .mini-tile span {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .mini-pill {
-      background: var(--espresso);
+    .wordmark-col h2 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
       color: #FFFFFF;
-      text-align: center;
-      padding: 12px;
-      border-radius: 999px;
-      font-size: 13.5px;
-      font-weight: 700;
-    }
-
-    /* Sections */
-    section { padding: 44px 0; }
-
-    .section-head {
-      text-align: center;
-      max-width: 600px;
-      margin: 0 auto 30px;
-    }
-
-    .section-head h2 {
-      font-size: clamp(26px, 3.2vw, 34px);
-      letter-spacing: -0.025em;
       margin-bottom: 8px;
     }
 
-    .section-head p { color: var(--muted); font-size: 15.5px; }
+    .wordmark-line {
+      width: 112px;
+      height: 2px;
+      background: linear-gradient(90deg, #D45814, #FF8A1F, transparent);
+      margin-bottom: 10px;
+    }
 
-    .features-grid {
+    .wordmark-sub {
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      color: #8E95A5;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    /* Sections */
+    section.block {
+      padding: 56px 0;
+      border-top: 1px solid rgba(47, 29, 20, 0.6);
+    }
+
+    .section-head {
+      margin-bottom: 30px;
+      max-width: 620px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(26px, 3vw, 34px);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 15.5px;
+    }
+
+    .grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 16px;
     }
 
     .card {
-      background: var(--surface);
+      background: linear-gradient(160deg, var(--surface-2), var(--surface));
       border: 1px solid var(--border);
-      border-radius: 24px;
+      border-radius: 18px;
       padding: 24px;
-      box-shadow: 0 8px 24px rgba(47, 38, 32, 0.03);
-    }
-
-    .icon-circle {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
-      background: var(--track);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      margin-bottom: 14px;
     }
 
     .card h3 {
       font-size: 17px;
-      margin-bottom: 6px;
-      letter-spacing: -0.01em;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text);
     }
 
     .card p {
       font-size: 14px;
       color: var(--muted);
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
-    /* Install Steps */
-    .steps-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-    }
-
-    .step-num {
-      display: inline-grid;
-      place-items: center;
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      background: var(--espresso);
-      color: #FFFFFF;
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 138, 31, 0.14);
+      border: 1px solid rgba(255, 138, 31, 0.35);
+      color: var(--accent);
       font-size: 13px;
       font-weight: 700;
       margin-bottom: 12px;
     }
 
-    /* Privacy Banner */
-    .banner {
-      background: var(--espresso);
-      color: #F7F2EA;
-      border-radius: 28px;
-      padding: 36px 32px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      flex-wrap: wrap;
+    .privacy-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
     }
 
-    .banner h2 {
-      font-size: 26px;
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
-    }
-
-    .banner p {
-      color: rgba(247, 242, 234, 0.78);
+    .privacy-box ul {
+      list-style: none;
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
       font-size: 14.5px;
-      max-width: 560px;
     }
 
-    .banner .btn-light {
-      background: #EFE5D8;
-      color: var(--espresso);
-      text-decoration: none;
-      padding: 13px 24px;
-      border-radius: 999px;
+    .privacy-box li::before {
+      content: "• ";
+      color: var(--accent);
       font-weight: 700;
-      font-size: 14.5px;
-      white-space: nowrap;
     }
 
     footer {
-      padding: 36px 0 46px;
-      margin-top: 24px;
-      border-top: 1px solid var(--border);
-      text-align: center;
+      padding: 36px 0 48px;
+      border-top: 1px solid rgba(47, 29, 20, 0.65);
       color: var(--muted);
       font-size: 13px;
+      text-align: center;
     }
 
     footer a {
@@ -444,11 +370,11 @@
       font-weight: 600;
     }
 
-    @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; padding-top: 40px; text-align: center; }
-      .hero p { margin-left: auto; margin-right: auto; }
-      .cta-row { justify-content: center; }
-      .features-grid, .steps-grid { grid-template-columns: 1fr; }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding: 52px 0 48px; gap: 34px; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .preview-inner { padding: 40px 22px; flex-direction: column; text-align: center; }
+      .wordmark-line { margin-left: auto; margin-right: auto; }
       .nav-links .hide-sm { display: none; }
     }
   </style>
@@ -457,19 +383,17 @@
   <nav>
     <div class="container nav-inner">
       <a class="brand" href="#">
-        <span class="logo-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M12 3L19 6.2V11.8C19 16.2 15.9 19.6 12 21C8.1 19.6 5 16.2 5 11.8V6.2L12 3Z" stroke="white" stroke-width="2" stroke-linejoin="round"/>
-            <circle cx="12" cy="12" r="2.6" fill="white"/>
-          </svg>
-        </span>
-        FocusGuard
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2.5L19.5 6V11.8C19.5 16.5 16.3 20 12 21.5C7.7 20 4.5 16.5 4.5 11.8V6L12 2.5Z" stroke="#F6F4F1" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M13 7.5L9.5 12.6H12L11 16.5L14.5 11.4H12L13 7.5Z" fill="#FF8A1F"/>
+        </svg>
+        Focus-Guard
       </a>
       <div class="nav-links">
         <a class="hide-sm" href="#features">Features</a>
-        <a class="hide-sm" href="#install">Install</a>
-        <a class="hide-sm" href="https://apps.microsoft.com/detail/9NT95FD2SQLJ" target="_blank" rel="noopener">Windows</a>
-        <a class="nav-cta" href="https://github.com/sarthak-panda-18/FocusGuardAndroid/releases/latest">Download APK</a>
+        <a class="hide-sm" href="#install">Install APK</a>
+        <a class="hide-sm" href="#privacy">Privacy Policy</a>
+        <a href="https://github.com/sarthak-panda-18/FocusGuardAndroid" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
   </nav>
@@ -477,9 +401,12 @@
   <main class="container">
     <section class="hero">
       <div>
-        <div class="badge"><span class="dot"></span> Android v1.1.1.0 &middot; Free &amp; On-Device</div>
-        <h1>Take back your focus with <span class="script">FocusGuard</span></h1>
-        <p>Accurate screen-time tracking, automatic app block schedules, Focus Mode, and Study-Only YouTube — calm, smooth, and 100% private on your Android phone.</p>
+        <div class="badge"><span class="badge-dot"></span> Android 8.0+ &middot; v1.1.1.0 &middot; Free</div>
+        <h1>Lock in deep focus.<br>Protect your screen<br>time.</h1>
+        <p class="hero-copy">
+          Focus-Guard is a calm, fast productivity companion for Android. Track where your time goes, run focused work sprints, set automatic app schedules, keep YouTube strictly on study topics, and block distracting websites and apps automatically &mdash; all stored locally on your phone.
+        </p>
+
         <div class="cta-row">
           <a class="btn-primary" href="https://github.com/sarthak-panda-18/FocusGuardAndroid/releases/latest">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -487,135 +414,117 @@
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Download APK (v1.1.1.0)
+            Install from APK (v1.1.1.0)
           </a>
           <a class="btn-secondary" href="https://github.com/sarthak-panda-18/FocusGuardAndroid" target="_blank" rel="noopener">
-            View Source
+            View Source on GitHub
+          </a>
+          <a class="btn-secondary" href="https://sarthak-panda-18.github.io/FocusGuard/" target="_blank" rel="noopener">
+            Focus-Guard for Windows
           </a>
         </div>
-        <div class="meta-note">Android 8.0+ &middot; No ads &middot; Zero cloud tracking &middot; Also on <a href="https://apps.microsoft.com/detail/9NT95FD2SQLJ" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;text-decoration:none;">Windows</a></div>
+
+        <div class="meta-line">
+          100% local SQLite storage &middot; Direct APK install &middot; No ads or remote tracking &middot;
+          <a href="#privacy">Read Privacy Policy</a>
+        </div>
       </div>
 
-      <div class="phone-card" aria-label="FocusGuard dashboard preview">
-        <div class="phone-top">Good Afternoon</div>
-        <div class="phone-title">Stay locked in</div>
-        <div class="ring-box">
-          <svg class="ring-svg" viewBox="0 0 160 160">
-            <circle cx="80" cy="80" r="64" fill="none" stroke="#F3E7DC" stroke-width="14"/>
-            <circle cx="80" cy="80" r="64" fill="none" stroke="#C9683A" stroke-width="14" stroke-linecap="round"
-                    stroke-dasharray="402" stroke-dashoffset="165" transform="rotate(-90 80 80)"/>
-            <text x="80" y="78" text-anchor="middle" font-size="22" font-weight="700" fill="#2F2620">2h 03m</text>
-            <text x="80" y="96" text-anchor="middle" font-size="10.5" fill="#8C7C6F">Today screen time</text>
-          </svg>
-          <div class="ring-caption">of 6h daily limit</div>
-          <div class="ring-left">3h 57m left today</div>
+      <div class="preview-shell" aria-label="FocusGuard Android preview card">
+        <div class="preview-inner">
+          <div class="shield-box">
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2.5L19.5 6V11.8C19.5 16.5 16.3 20 12 21.5C7.7 20 4.5 16.5 4.5 11.8V6L12 2.5Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M13 7.2L9.2 12.6H12L10.9 16.8L14.8 11.3H12L13 7.2Z" fill="#FF6B2B"/>
+            </svg>
+          </div>
+          <div class="wordmark-col">
+            <h2>FocusGuard</h2>
+            <div class="wordmark-line"></div>
+            <div class="wordmark-sub">Screen Time &middot; Strict Focus &middot; Blocker</div>
+          </div>
         </div>
-        <div class="mini-grid">
-          <div class="mini-tile"><strong>37</strong><span>Phone unlocks</span></div>
-          <div class="mini-tile"><strong>5d</strong><span>Focus streak</span></div>
-        </div>
-        <div class="mini-pill">College &middot; active now</div>
       </div>
     </section>
 
-    <section id="features">
+    <section class="block" id="features">
       <div class="section-head">
-        <h2>Everything you need to stay focused</h2>
-        <p>Built to match Digital Wellbeing accuracy while staying calm, minimal, and silky smooth at 60/120Hz.</p>
+        <h2>Core features</h2>
+        <p>Built for Android phones and tablets with smooth 60/120Hz navigation and on-device enforcement.</p>
       </div>
 
-      <div class="features-grid">
+      <div class="grid-3">
         <div class="card">
-          <div class="icon-circle">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </div>
-          <h3>Exact Screen Time</h3>
-          <p>Tracks app usage closely matching Android Digital Wellbeing, with live ticking seconds, 7-day trends, and an editable daily phone limit.</p>
+          <h3>Accurate Screen Time</h3>
+          <p>Closely matches Android Digital Wellbeing with live 1-second updates, 7-day trends, peak hours, phone unlock counts, and an editable daily limit ring.</p>
         </div>
-
         <div class="card">
-          <div class="icon-circle">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
-          </div>
-          <h3>App Block Schedules</h3>
-          <p>Set recurring windows like 8:30 AM &ndash; 5:00 PM on weekdays (including overnight schedules) to lock distracting apps automatically 24/7.</p>
+          <h3>Recurring App Schedules</h3>
+          <p>Automatically block selected apps during set hours like 8:30 AM &ndash; 5:00 PM on weekdays (including overnight schedules), even when Focus Mode is off.</p>
         </div>
-
         <div class="card">
-          <div class="icon-circle">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3.5V12c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6.5L12 3z"/></svg>
-          </div>
           <h3>Focus Mode &amp; DNS Filter</h3>
-          <p>Pause, resume, or stop sessions anytime. Filters social media, 18+, betting sites, and custom domains locally on-device with zero remote VPN routing.</p>
+          <p>Pause, resume, or stop sessions anytime with optional Strict Mode and Pomodoro cycles. Blocks social, 18+, gambling, and custom domains locally on-device.</p>
         </div>
-
         <div class="card">
-          <div class="icon-circle">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          </div>
           <h3>Study-Only YouTube</h3>
-          <p>Pick multiple academic fields and subjects together to watch lectures while automatically blocking Shorts and entertainment distractions.</p>
+          <p>Select multiple academic fields and subjects together so lectures stay allowed while Shorts and entertainment distractions are blocked automatically.</p>
         </div>
-
         <div class="card">
-          <div class="icon-circle">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          </div>
-          <h3>Event Reminders</h3>
-          <p>Schedule tasks with a 5-minute heads-up alert and exact-time notification that fires reliably even when FocusGuard is minimized.</p>
+          <h3>Scheduled Event Reminders</h3>
+          <p>Create task reminders with a 5-minute heads-up alert and exact-time notification that fires reliably even while Focus-Guard is minimized.</p>
         </div>
-
         <div class="card">
-          <div class="icon-circle">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <h3>100% Private &amp; Local</h3>
-          <p>All usage history, schedules, reminders, and local account data stay inside your phone. Zero ads, zero analytics, and CSV export anytime.</p>
+          <h3>Instant App Blocking</h3>
+          <p>Tap Block on any app in Top Apps for immediate 24/7 protection. Blocked apps display a clean reminder overlay with a Go to Home button.</p>
         </div>
       </div>
     </section>
 
-    <section id="install">
+    <section class="block" id="install">
       <div class="section-head">
-        <h2>Install in 3 simple steps</h2>
-        <p>Free direct APK download — no Play Store account required.</p>
+        <h2>How to install from APK</h2>
+        <p>Direct free installation &mdash; download once from GitHub Releases and set up in under a minute.</p>
       </div>
 
-      <div class="steps-grid">
+      <div class="grid-3">
         <div class="card">
-          <div class="step-num">1</div>
-          <h3>Download the APK</h3>
-          <p>Grab <strong>FocusGuard_v1.1.1.0.apk</strong> from the latest GitHub Release on your Android phone.</p>
+          <div class="step-badge">1</div>
+          <h3>Download FocusGuard_v1.1.1.0.apk</h3>
+          <p>Click <strong>Install from APK</strong> above and download the latest APK file from GitHub Releases directly to your phone.</p>
         </div>
         <div class="card">
-          <div class="step-num">2</div>
-          <h3>Allow Install</h3>
-          <p>Tap the downloaded file and allow <em>Install from unknown sources</em> when Android asks.</p>
+          <div class="step-badge">2</div>
+          <h3>Allow Unknown Sources</h3>
+          <p>Open the downloaded APK and grant Android permission to install from your browser or file manager if prompted.</p>
         </div>
         <div class="card">
-          <div class="step-num">3</div>
-          <h3>Enable Android Shield</h3>
-          <p>Complete the short intro, create your local profile, and turn on the permissions in Settings.</p>
+          <div class="step-badge">3</div>
+          <h3>Grant Android Shield</h3>
+          <p>Complete the onboarding flashcards and local signup, then turn on the required permissions inside <strong>Settings &rarr; Android Shield Permissions</strong>.</p>
         </div>
       </div>
     </section>
 
-    <section>
-      <div class="banner">
-        <div>
-          <h2>Ready to lock in?</h2>
-          <p>Download FocusGuard for Android v1.1.1.0 free today, or check out the Windows desktop version on the Microsoft Store.</p>
-        </div>
-        <a class="btn-light" href="https://github.com/sarthak-panda-18/FocusGuardAndroid/releases/latest">Download v1.1.1.0</a>
+    <section class="block" id="privacy">
+      <div class="privacy-box">
+        <h2 style="font-size:24px;margin-bottom:6px;">Privacy Policy</h2>
+        <p style="color:var(--muted);font-size:14.5px;">Focus-Guard for Android keeps all tracking, reminders, schedules, and blocklists strictly on your device inside local SQLite storage (<code style="color:#FDBA74;">focusguard.db</code>).</p>
+        <ul>
+          <li>Zero ads, zero cloud tracking, and zero data collection or third-party sharing.</li>
+          <li>The local VpnService filters DNS domains on-device only &mdash; no personal traffic is forwarded to any remote server.</li>
+          <li>AccessibilityService checks foreground apps, browser tabs, and YouTube titles strictly in memory to enforce your rules.</li>
+          <li>Export your usage history to CSV or clear all local data anytime inside Settings.</li>
+        </ul>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="container">
-      FocusGuard for Android &middot; Built by <a href="https://github.com/sarthak-panda-18" target="_blank" rel="noopener">Sarthak Panda</a> &middot;
+      Focus-Guard for Android (v1.1.1.0) &middot; Built by <a href="https://github.com/sarthak-panda-18" target="_blank" rel="noopener">Sarthak Panda</a> &middot;
       <a href="https://github.com/sarthak-panda-18/FocusGuardAndroid" target="_blank" rel="noopener">GitHub</a> &middot;
-      <a href="https://apps.microsoft.com/detail/9NT95FD2SQLJ" target="_blank" rel="noopener">Microsoft Store (Windows)</a>
+      <a href="https://sarthak-panda-18.github.io/FocusGuard/" target="_blank" rel="noopener">Windows Edition</a>
     </div>
   </footer>
 </body>
