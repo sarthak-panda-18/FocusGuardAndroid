@@ -1,0 +1,24 @@
+name: focusguard
+description: "Focus-Guard for Android — Screen Time Tracker, Site & App Blocker, Focus Mode & Study-Only YouTube."
+publish_to: 'none'
+version: 1.1.1+8
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/preloader_logo.png
+    - assets/images/app_icon.png
+    - assets/audio/preloader_intro.wav
