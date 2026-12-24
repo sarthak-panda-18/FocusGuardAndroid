@@ -187,11 +187,13 @@ class NativeBridge {
     required String title,
     required int eventAtMs,
     int preAlertMinutes = 5,
+    int repeatDaysMask = 0,
   }) async {
     final res = await _ch.invokeMethod<Map>('addReminder', {
       'title': title,
       'eventAtMs': eventAtMs,
       'preAlertMinutes': preAlertMinutes,
+      'repeatDaysMask': repeatDaysMask,
     });
     final raw = res?['reminders']?.toString() ?? '[]';
     final list = jsonDecode(raw) as List;
@@ -250,21 +252,37 @@ class NativeBridge {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  static Future<List<Map<String, dynamic>>> toggleSchedule(int id, bool enabled) async {
-    final raw = await _ch.invokeMethod<String>('toggleSchedule', {
+  static Future<({bool ok, List<Map<String, dynamic>> schedules})> toggleSchedule(int id, bool enabled) async {
+    final res = await _ch.invokeMethod<dynamic>('toggleSchedule', {
       'id': id,
       'enabled': enabled,
     });
-    if (raw == null || raw.isEmpty) return [];
+    var ok = true;
+    var raw = '[]';
+    if (res is Map) {
+      ok = res['ok'] != false;
+      raw = res['schedules']?.toString() ?? '[]';
+    } else if (res is String) {
+      raw = res;
+    }
+    if (raw.isEmpty) return (ok: ok, schedules: <Map<String, dynamic>>[]);
     final list = jsonDecode(raw) as List;
-    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return (ok: ok, schedules: list.map((e) => Map<String, dynamic>.from(e as Map)).toList());
   }
 
-  static Future<List<Map<String, dynamic>>> deleteSchedule(int id) async {
-    final raw = await _ch.invokeMethod<String>('deleteSchedule', {'id': id});
-    if (raw == null || raw.isEmpty) return [];
+  static Future<({bool ok, List<Map<String, dynamic>> schedules})> deleteSchedule(int id) async {
+    final res = await _ch.invokeMethod<dynamic>('deleteSchedule', {'id': id});
+    var ok = true;
+    var raw = '[]';
+    if (res is Map) {
+      ok = res['ok'] != false;
+      raw = res['schedules']?.toString() ?? '[]';
+    } else if (res is String) {
+      raw = res;
+    }
+    if (raw.isEmpty) return (ok: ok, schedules: <Map<String, dynamic>>[]);
     final list = jsonDecode(raw) as List;
-    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return (ok: ok, schedules: list.map((e) => Map<String, dynamic>.from(e as Map)).toList());
   }
 
   static Future<List<Map<String, dynamic>>> getInstalledApps() async {

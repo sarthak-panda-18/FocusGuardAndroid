@@ -35,6 +35,10 @@ class ReminderReceiver : BroadcastReceiver() {
 
         BlocklistStore.markReminderAlertSent(context, id, isPre)
         showReminderNotification(context, item.id, item.title, item.eventAtMs, item.preAlertMinutes, isPre)
+        // Automatically reschedule repeating reminders (e.g. daily at 7:00 PM)
+        if (!isPre && item.repeatDaysMask != 0) {
+            BlocklistStore.advanceRepeatingReminder(context, item)
+        }
     }
 
     private fun showReminderNotification(

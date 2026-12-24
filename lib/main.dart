@@ -394,14 +394,10 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                               palette: p,
                               summary: _summary,
                               appState: _state,
-                              reminders: _reminders,
                               selectedDayOffset: _selectedDayOffset,
                               selectedDateKey: _selectedDateKey,
                               onSelectDay: _selectDay,
                               onSelectDateKey: _selectDateKey,
-                              onRemindersChanged: (updated) {
-                                if (mounted) setState(() => _reminders = updated);
-                              },
                               onRefresh: _loadAll,
                               onOpenFocus: () => _selectTab(1),
                               onOpenSchedules: () => _selectTab(2),
@@ -441,9 +437,13 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                             child: SchedulesScreen(
                               palette: p,
                               schedules: _schedules,
+                              reminders: _reminders,
                               permissions: _permissions,
                               onSchedulesChanged: (updated) {
                                 if (mounted) setState(() => _schedules = updated);
+                              },
+                              onRemindersChanged: (updated) {
+                                if (mounted) setState(() => _reminders = updated);
                               },
                               onRefreshState: _loadAll,
                             ),

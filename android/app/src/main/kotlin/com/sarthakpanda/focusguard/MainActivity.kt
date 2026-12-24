@@ -140,8 +140,9 @@ class MainActivity : FlutterActivity() {
                     val title = call.argument<String>("title") ?: ""
                     val eventAtMs = (call.argument<Number>("eventAtMs")?.toLong()) ?: 0L
                     val preMin = (call.argument<Number>("preAlertMinutes")?.toInt()) ?: 5
+                    val repeatDaysMask = (call.argument<Number>("repeatDaysMask")?.toInt()) ?: 0
                     thread {
-                        val id = BlocklistStore.addReminder(applicationContext, title, eventAtMs, preMin)
+                        val id = BlocklistStore.addReminder(applicationContext, title, eventAtMs, preMin, repeatDaysMask)
                         val json = BlocklistStore.getActiveRemindersJson(applicationContext).toString()
                         mainHandler.post { result.success(mapOf("id" to id, "reminders" to json)) }
                     }
@@ -191,17 +192,17 @@ class MainActivity : FlutterActivity() {
                     val id = (call.argument<Number>("id")?.toLong()) ?: -1L
                     val enabled = call.argument<Boolean>("enabled") ?: true
                     thread {
-                        if (id > 0L) BlocklistStore.setScheduleEnabled(applicationContext, id, enabled)
+                        val ok = if (id > 0L) BlocklistStore.setScheduleEnabled(applicationContext, id, enabled) else false
                         val json = BlocklistStore.getSchedulesJson(applicationContext).toString()
-                        mainHandler.post { result.success(json) }
+                        mainHandler.post { result.success(mapOf("ok" to ok, "schedules" to json)) }
                     }
                 }
                 "deleteSchedule" -> {
                     val id = (call.argument<Number>("id")?.toLong()) ?: -1L
                     thread {
-                        if (id > 0L) BlocklistStore.deleteSchedule(applicationContext, id)
+                        val ok = if (id > 0L) BlocklistStore.deleteSchedule(applicationContext, id) else false
                         val json = BlocklistStore.getSchedulesJson(applicationContext).toString()
-                        mainHandler.post { result.success(json) }
+                        mainHandler.post { result.success(mapOf("ok" to ok, "schedules" to json)) }
                     }
                 }
                 "getInstalledApps" -> {

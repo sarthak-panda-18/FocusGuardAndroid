@@ -33,7 +33,8 @@ data class EventReminder(
     val preAlertMinutes: Int,
     val preAlertSent: Boolean,
     val dueAlertSent: Boolean,
-    val completed: Boolean
+    val completed: Boolean,
+    val repeatDaysMask: Int = 0
 )
 
 data class AppSchedule(
@@ -46,22 +47,25 @@ data class AppSchedule(
     val enabled: Boolean
 )
 
-class FocusDbHelper(context: Context) : SQLiteOpenHelper(context, "focusguard.db", null, 3) {
+class FocusDbHelper(context: Context) : SQLiteOpenHelper(context, "focusguard.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS unlock_days (day TEXT PRIMARY KEY, count INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS site_visits (day TEXT NOT NULL, domain TEXT NOT NULL, category TEXT NOT NULL, seconds INTEGER NOT NULL, visits INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(day, domain))")
         db.execSQL("CREATE TABLE IF NOT EXISTS focus_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER NOT NULL, minutes INTEGER NOT NULL, completed INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE IF NOT EXISTS reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, event_at_ms INTEGER NOT NULL, pre_alert_minutes INTEGER NOT NULL DEFAULT 5, pre_alert_sent INTEGER NOT NULL DEFAULT 0, due_alert_sent INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, event_at_ms INTEGER NOT NULL, pre_alert_minutes INTEGER NOT NULL DEFAULT 5, pre_alert_sent INTEGER NOT NULL DEFAULT 0, due_alert_sent INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0, repeat_days_mask INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, start_minutes INTEGER NOT NULL, end_minutes INTEGER NOT NULL, days_mask INTEGER NOT NULL DEFAULT 127, packages TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             try { db.execSQL("ALTER TABLE site_visits ADD COLUMN visits INTEGER NOT NULL DEFAULT 1") } catch (_: Exception) {}
-            db.execSQL("CREATE TABLE IF NOT EXISTS reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, event_at_ms INTEGER NOT NULL, pre_alert_minutes INTEGER NOT NULL DEFAULT 5, pre_alert_sent INTEGER NOT NULL DEFAULT 0, due_alert_sent INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, event_at_ms INTEGER NOT NULL, pre_alert_minutes INTEGER NOT NULL DEFAULT 5, pre_alert_sent INTEGER NOT NULL DEFAULT 0, due_alert_sent INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0, repeat_days_mask INTEGER NOT NULL DEFAULT 0)")
         }
         if (oldVersion < 3) {
             db.execSQL("CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, start_minutes INTEGER NOT NULL, end_minutes INTEGER NOT NULL, days_mask INTEGER NOT NULL DEFAULT 127, packages TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1)")
+        }
+        if (oldVersion < 4) {
+            try { db.execSQL("ALTER TABLE reminders ADD COLUMN repeat_days_mask INTEGER NOT NULL DEFAULT 0") } catch (_: Exception) {}
         }
     }
 }
@@ -340,14 +344,27 @@ object BlocklistStore {
         return db.insert("schedules", null, cv)
     }
 
-    fun setScheduleEnabled(context: Context, id: Long, enabled: Boolean) {
-        val db = FocusDbHelper(context).writableDatabase
-        db.execSQL("UPDATE schedules SET enabled = ? WHERE id = ?", arrayOf<Any>(if (enabled) 1 else 0, id))
+    fun isScheduleActiveById(context: Context, id: Long): Boolean {
+        val cal = java.util.Calendar.getInstance()
+        return getSchedules(context).any { it.id == id && isScheduleActiveAt(it, cal) }
     }
 
-    fun deleteSchedule(context: Context, id: Long) {
+    fun setScheduleEnabled(context: Context, id: Long, enabled: Boolean): Boolean {
+        if (!enabled && isScheduleActiveById(context, id)) {
+            return false
+        }
+        val db = FocusDbHelper(context).writableDatabase
+        db.execSQL("UPDATE schedules SET enabled = ? WHERE id = ?", arrayOf<Any>(if (enabled) 1 else 0, id))
+        return true
+    }
+
+    fun deleteSchedule(context: Context, id: Long): Boolean {
+        if (isScheduleActiveById(context, id)) {
+            return false
+        }
         val db = FocusDbHelper(context).writableDatabase
         db.delete("schedules", "id = ?", arrayOf(id.toString()))
+        return true
     }
 
     fun getSchedules(context: Context): List<AppSchedule> {
@@ -580,10 +597,17 @@ object BlocklistStore {
         )
     }
 
-    fun addReminder(context: Context, title: String, eventAtMs: Long, preAlertMinutes: Int): Long {
+    fun addReminder(
+        context: Context,
+        title: String,
+        eventAtMs: Long,
+        preAlertMinutes: Int,
+        repeatDaysMask: Int = 0
+    ): Long {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return -1L
         val pre = preAlertMinutes.coerceIn(0, 120)
+        val mask = repeatDaysMask and 127
         val db = FocusDbHelper(context).writableDatabase
         val cv = ContentValues().apply {
             put("title", cleanTitle)
@@ -592,6 +616,7 @@ object BlocklistStore {
             put("pre_alert_sent", 0)
             put("due_alert_sent", 0)
             put("completed", 0)
+            put("repeat_days_mask", mask)
         }
         val id = db.insert("reminders", null, cv)
         if (id > 0L) {
@@ -600,10 +625,56 @@ object BlocklistStore {
         return id
     }
 
+    fun computeNextOccurrenceMs(baseEventAtMs: Long, repeatDaysMask: Int, afterMs: Long = System.currentTimeMillis()): Long? {
+        val mask = repeatDaysMask and 127
+        if (mask == 0) return null
+        val src = java.util.Calendar.getInstance().apply { timeInMillis = baseEventAtMs }
+        val hour = src.get(java.util.Calendar.HOUR_OF_DAY)
+        val minute = src.get(java.util.Calendar.MINUTE)
+        val cand = java.util.Calendar.getInstance().apply {
+            timeInMillis = afterMs
+            set(java.util.Calendar.HOUR_OF_DAY, hour)
+            set(java.util.Calendar.MINUTE, minute)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        if (cand.timeInMillis <= afterMs + 1000L) {
+            cand.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        fun dayBit(dayOfWeek: Int): Int = when (dayOfWeek) {
+            java.util.Calendar.MONDAY -> 0
+            java.util.Calendar.TUESDAY -> 1
+            java.util.Calendar.WEDNESDAY -> 2
+            java.util.Calendar.THURSDAY -> 3
+            java.util.Calendar.FRIDAY -> 4
+            java.util.Calendar.SATURDAY -> 5
+            else -> 6
+        }
+        for (i in 0..7) {
+            val bit = dayBit(cand.get(java.util.Calendar.DAY_OF_WEEK))
+            if ((mask and (1 shl bit)) != 0) {
+                return cand.timeInMillis
+            }
+            cand.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        return null
+    }
+
+    fun advanceRepeatingReminder(context: Context, item: EventReminder) {
+        if (item.repeatDaysMask == 0) return
+        val nextMs = computeNextOccurrenceMs(item.eventAtMs, item.repeatDaysMask, System.currentTimeMillis()) ?: return
+        val db = FocusDbHelper(context).writableDatabase
+        db.execSQL(
+            "UPDATE reminders SET event_at_ms = ?, pre_alert_sent = 0, due_alert_sent = 0 WHERE id = ?",
+            arrayOf<Any>(nextMs, item.id)
+        )
+        scheduleReminderAlarms(context, item.id, nextMs, item.preAlertMinutes, preSent = false, dueSent = false)
+    }
+
     fun getReminderById(context: Context, id: Long): EventReminder? {
         val db = FocusDbHelper(context).readableDatabase
         db.rawQuery(
-            "SELECT id, title, event_at_ms, pre_alert_minutes, pre_alert_sent, due_alert_sent, completed FROM reminders WHERE id = ?",
+            "SELECT id, title, event_at_ms, pre_alert_minutes, pre_alert_sent, due_alert_sent, completed, repeat_days_mask FROM reminders WHERE id = ?",
             arrayOf(id.toString())
         ).use { cur ->
             if (!cur.moveToFirst()) return null
@@ -614,7 +685,8 @@ object BlocklistStore {
                 preAlertMinutes = cur.getInt(3),
                 preAlertSent = cur.getInt(4) == 1,
                 dueAlertSent = cur.getInt(5) == 1,
-                completed = cur.getInt(6) == 1
+                completed = cur.getInt(6) == 1,
+                repeatDaysMask = cur.getInt(7)
             )
         }
     }
@@ -623,7 +695,7 @@ object BlocklistStore {
         val db = FocusDbHelper(context).readableDatabase
         val list = ArrayList<EventReminder>()
         db.rawQuery(
-            "SELECT id, title, event_at_ms, pre_alert_minutes, pre_alert_sent, due_alert_sent, completed FROM reminders WHERE completed = 0 ORDER BY event_at_ms ASC",
+            "SELECT id, title, event_at_ms, pre_alert_minutes, pre_alert_sent, due_alert_sent, completed, repeat_days_mask FROM reminders WHERE completed = 0 ORDER BY event_at_ms ASC",
             null
         ).use { cur ->
             while (cur.moveToNext()) {
@@ -635,7 +707,8 @@ object BlocklistStore {
                         preAlertMinutes = cur.getInt(3),
                         preAlertSent = cur.getInt(4) == 1,
                         dueAlertSent = cur.getInt(5) == 1,
-                        completed = cur.getInt(6) == 1
+                        completed = cur.getInt(6) == 1,
+                        repeatDaysMask = cur.getInt(7)
                     )
                 )
             }
@@ -653,6 +726,7 @@ object BlocklistStore {
                 put("preAlertMinutes", r.preAlertMinutes)
                 put("preAlertSent", r.preAlertSent)
                 put("dueAlertSent", r.dueAlertSent)
+                put("repeatDaysMask", r.repeatDaysMask)
             })
         }
         return arr

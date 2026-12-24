@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -9,12 +8,10 @@ class DashboardScreen extends StatefulWidget {
   final EmberPalette palette;
   final Map<String, dynamic> summary;
   final Map<String, dynamic> appState;
-  final List<Map<String, dynamic>> reminders;
   final int selectedDayOffset;
   final String? selectedDateKey;
   final ValueChanged<int> onSelectDay;
   final ValueChanged<String?> onSelectDateKey;
-  final ValueChanged<List<Map<String, dynamic>>> onRemindersChanged;
   final VoidCallback onRefresh;
   final VoidCallback? onOpenFocus;
   final VoidCallback? onOpenSchedules;
@@ -24,12 +21,10 @@ class DashboardScreen extends StatefulWidget {
     required this.palette,
     required this.summary,
     required this.appState,
-    required this.reminders,
     required this.selectedDayOffset,
     required this.selectedDateKey,
     required this.onSelectDay,
     required this.onSelectDateKey,
-    required this.onRemindersChanged,
     required this.onRefresh,
     this.onOpenFocus,
     this.onOpenSchedules,
@@ -41,35 +36,9 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliveClientMixin {
   final Map<String, Uint8List> _iconCache = {};
-  final TextEditingController _remTitleCtrl = TextEditingController();
-  late TimeOfDay _remTime;
-  int _remDayOffset = 0; // 0 = Today, 1 = Tomorrow
-  int _remPreMin = 5;
-  String _remError = '';
-  Timer? _countdownTimer;
 
   @override
   bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    final nextSlot = DateTime.now().add(const Duration(minutes: 30));
-    _remDayOffset = nextSlot.day != DateTime.now().day ? 1 : 0;
-    _remTime = TimeOfDay(hour: nextSlot.hour, minute: (nextSlot.minute ~/ 5) * 5);
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && widget.reminders.isNotEmpty) {
-        setState(() {});
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    _remTitleCtrl.dispose();
-    super.dispose();
-  }
 
   Uint8List? _decodeIcon(String pkg, String b64) {
     if (b64.isEmpty) return null;
@@ -217,72 +186,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
     if (picked == null || !mounted) return;
     final key = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
     widget.onSelectDateKey(key);
-  }
-
-  Future<void> _pickReminderTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _remTime);
-    if (picked != null && mounted) {
-      setState(() {
-        _remTime = picked;
-        _remError = '';
-      });
-    }
-  }
-
-  Future<void> _submitReminder() async {
-    final title = _remTitleCtrl.text.trim();
-    if (title.isEmpty) {
-      setState(() => _remError = 'Enter a task or event name first.');
-      return;
-    }
-    final now = DateTime.now();
-    final baseDay = DateTime(now.year, now.month, now.day).add(Duration(days: _remDayOffset));
-    final eventDt = DateTime(baseDay.year, baseDay.month, baseDay.day, _remTime.hour, _remTime.minute);
-    if (eventDt.isBefore(now.subtract(const Duration(seconds: 5)))) {
-      setState(() => _remError = _remDayOffset == 0
-          ? 'Pick a future time today, or switch to Tomorrow.'
-          : 'Pick a future time.');
-      return;
-    }
-
-    final updated = await NativeBridge.addReminder(
-      title: title,
-      eventAtMs: eventDt.millisecondsSinceEpoch,
-      preAlertMinutes: _remPreMin,
-    );
-    if (!mounted) return;
-    _remTitleCtrl.clear();
-    setState(() => _remError = '');
-    widget.onRemindersChanged(updated);
-  }
-
-  String _formatReminderCountdown(int eventAtMs, bool preSent, bool dueSent) {
-    final diffMs = eventAtMs - DateTime.now().millisecondsSinceEpoch;
-    if (diffMs <= 0) {
-      final agoMin = (-diffMs) ~/ 60000;
-      if (agoMin < 1) return dueSent ? 'Triggered' : 'Due now';
-      return '${agoMin}m ago';
-    }
-    final totalSec = (diffMs / 1000).ceil();
-    if (totalSec < 60) return 'in ${totalSec}s';
-    final totalMin = totalSec ~/ 60;
-    final remSec = totalSec % 60;
-    if (totalMin < 60) return 'in ${totalMin}m ${remSec.toString().padLeft(2, '0')}s';
-    final hrs = totalMin ~/ 60;
-    final mins = totalMin % 60;
-    return 'in ${hrs}h ${mins.toString().padLeft(2, '0')}m';
-  }
-
-  String _formatClockTime(int eventAtMs) {
-    final dt = DateTime.fromMillisecondsSinceEpoch(eventAtMs);
-    final hr12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final min = dt.minute.toString().padLeft(2, '0');
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    final now = DateTime.now();
-    final dayLabel = (dt.year == now.year && dt.month == now.month && dt.day == now.day)
-        ? 'Today'
-        : 'Tomorrow';
-    return '$dayLabel · $hr12:$min $ampm';
   }
 
   @override
@@ -701,195 +604,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
               ),
             ),
             const SizedBox(height: 18),
-
-            // Scheduled Event Reminders Card (Works even when minimized!)
-            EmberCard(
-              p: p,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.notifications_active_outlined, color: p.accent, size: 19),
-                          const SizedBox(width: 8),
-                          Text('Event reminders', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 16)),
-                        ],
-                      ),
-                      Text(
-                        widget.reminders.isEmpty
-                            ? '5m before + on-time'
-                            : '${widget.reminders.length} scheduled',
-                        style: TextStyle(color: p.muted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _remTitleCtrl,
-                    style: TextStyle(color: p.text, fontSize: 13.5),
-                    decoration: InputDecoration(
-                      hintText: 'What do you need to work on? (e.g. DSA prep)',
-                      hintStyle: TextStyle(color: p.muted.withValues(alpha: 0.65), fontSize: 13),
-                      filled: true,
-                      fillColor: p.surface2,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.border)),
-                    ),
-                    onChanged: (_) {
-                      if (_remError.isNotEmpty) setState(() => _remError = '');
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      ChoiceChip(
-                        label: Text(_remDayOffset == 0 ? 'Today' : 'Tomorrow', style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        selected: true,
-                        selectedColor: p.subtle,
-                        side: BorderSide(color: p.border),
-                        showCheckmark: false,
-                        onSelected: (_) => setState(() => _remDayOffset = _remDayOffset == 0 ? 1 : 0),
-                      ),
-                      ActionChip(
-                        avatar: Icon(Icons.schedule_rounded, size: 15, color: p.accent),
-                        backgroundColor: p.surface2,
-                        side: BorderSide(color: p.border),
-                        label: Text(
-                          _remTime.format(context),
-                          style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                        onPressed: _pickReminderTime,
-                      ),
-                      DropdownButtonHideUnderline(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: p.surface2,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: p.border),
-                          ),
-                          child: DropdownButton<int>(
-                            value: _remPreMin,
-                            isDense: true,
-                            dropdownColor: p.surface2,
-                            style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
-                            items: const [
-                              DropdownMenuItem(value: 5, child: Text('5m before')),
-                              DropdownMenuItem(value: 10, child: Text('10m before')),
-                              DropdownMenuItem(value: 15, child: Text('15m before')),
-                              DropdownMenuItem(value: 30, child: Text('30m before')),
-                              DropdownMenuItem(value: 0, child: Text('At time only')),
-                            ],
-                            onChanged: (v) {
-                              if (v != null) setState(() => _remPreMin = v);
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_remError.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(_remError, style: TextStyle(color: p.warning, fontSize: 12)),
-                  ],
-                  const SizedBox(height: 10),
-                  EmberHeroButton(
-                    p: p,
-                    height: 40,
-                    label: 'Add reminder',
-                    icon: Icons.add_alarm_rounded,
-                    onPressed: _submitReminder,
-                  ),
-                  if (widget.reminders.isEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      'No upcoming reminders yet. Add a time above to get a 5-minute heads-up and on-time alert — even while minimized.',
-                      style: TextStyle(color: p.muted, fontSize: 12),
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 12),
-                    ...widget.reminders.map((r) {
-                      final id = (r['id'] as num).toInt();
-                      final title = (r['title'] ?? '').toString();
-                      final eventAtMs = (r['eventAtMs'] as num).toInt();
-                      final preMin = (r['preAlertMinutes'] as num?)?.toInt() ?? 5;
-                      final preSent = r['preAlertSent'] == true;
-                      final dueSent = r['dueAlertSent'] == true;
-                      final cd = _formatReminderCountdown(eventAtMs, preSent, dueSent);
-                      final sub = '${_formatClockTime(eventAtMs)}  •  ${preMin > 0 ? '${preMin}m before' : 'At time'}';
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: p.subtle,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 13.5),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(sub, style: TextStyle(color: p.muted, fontSize: 11.5)),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: p.surface2,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: p.border),
-                              ),
-                              child: Text(
-                                cd,
-                                style: TextStyle(color: p.accent, fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.check_circle_outline_rounded, size: 20, color: p.success),
-                              tooltip: 'Mark done',
-                              onPressed: () async {
-                                final updated = await NativeBridge.completeReminder(id);
-                                widget.onRemindersChanged(updated);
-                              },
-                            ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.delete_outline_rounded, size: 19, color: p.muted),
-                              tooltip: 'Delete',
-                              onPressed: () async {
-                                final updated = await NativeBridge.deleteReminder(id);
-                                widget.onRemindersChanged(updated);
-                              },
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
 
             // 7-day trend chart
             EmberCard(

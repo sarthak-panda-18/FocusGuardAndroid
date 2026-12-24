@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -7,16 +8,20 @@ import '../theme/ember_theme.dart';
 class SchedulesScreen extends StatefulWidget {
   final EmberPalette palette;
   final List<Map<String, dynamic>> schedules;
+  final List<Map<String, dynamic>> reminders;
   final Map<String, bool> permissions;
   final ValueChanged<List<Map<String, dynamic>>> onSchedulesChanged;
+  final ValueChanged<List<Map<String, dynamic>>> onRemindersChanged;
   final VoidCallback onRefreshState;
 
   const SchedulesScreen({
     super.key,
     required this.palette,
     required this.schedules,
+    required this.reminders,
     required this.permissions,
     required this.onSchedulesChanged,
+    required this.onRemindersChanged,
     required this.onRefreshState,
   });
 
@@ -31,6 +36,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
   static const int _everydayMask = 0x7F; // Mon..Sun
 
   final TextEditingController _labelCtrl = TextEditingController();
+  final TextEditingController _remTitleCtrl = TextEditingController();
   final Map<String, Uint8List> _iconCache = {};
   final Set<String> _selectedPackages = {};
 
@@ -41,6 +47,12 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
   bool _saving = false;
   List<Map<String, dynamic>> _installedApps = [];
 
+  TimeOfDay _remTime = const TimeOfDay(hour: 19, minute: 0);
+  int _remRepeatMask = _everydayMask; // Default: Every day (e.g. Study DSA at 7:00 PM daily)
+  int _remPreMin = 5;
+  String _remError = '';
+  Timer? _countdownTimer;
+
   @override
   bool get wantKeepAlive => true;
 
@@ -48,11 +60,18 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
   void initState() {
     super.initState();
     _loadAppsQuietly();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.reminders.isNotEmpty) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     _labelCtrl.dispose();
+    _remTitleCtrl.dispose();
     super.dispose();
   }
 
@@ -348,6 +367,50 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
     }
 
     final label = _labelCtrl.text.trim().isEmpty ? 'Work hours' : _labelCtrl.text.trim();
+
+    // Disclaimer warning before starting/saving a schedule
+    final p = widget.palette;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.lock_outline_rounded, color: p.warning, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Lock warning',
+                style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 18),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Once "$label" (${_formatMinutes(startMin)} – ${_formatMinutes(endMin)}) starts, it will be locked and cannot be paused or deleted until its end time.\n\nOnly save this schedule if you are ready to commit.',
+          style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: p.accent,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('I understand, save', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() {
       _saving = true;
       _error = '';
@@ -405,6 +468,107 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
         });
       }
     }
+  }
+
+  Future<void> _pickReminderTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _remTime);
+    if (picked != null && mounted) {
+      setState(() {
+        _remTime = picked;
+        _remError = '';
+      });
+    }
+  }
+
+  Future<void> _submitReminder() async {
+    final title = _remTitleCtrl.text.trim();
+    if (title.isEmpty) {
+      setState(() => _remError = 'Enter a reminder name (e.g. Study DSA).');
+      return;
+    }
+    final now = DateTime.now();
+    var eventDt = DateTime(now.year, now.month, now.day, _remTime.hour, _remTime.minute);
+    if (eventDt.isBefore(now.add(const Duration(seconds: 10)))) {
+      // Automatically schedule for the next day if today's time already passed
+      eventDt = eventDt.add(const Duration(days: 1));
+    }
+    if (_remRepeatMask != 0) {
+      for (int i = 0; i < 7; i++) {
+        final bit = eventDt.weekday - 1; // Mon=1..Sun=7 -> 0..6
+        if ((_remRepeatMask & (1 << bit)) != 0) break;
+        eventDt = eventDt.add(const Duration(days: 1));
+      }
+    }
+
+    final updated = await NativeBridge.addReminder(
+      title: title,
+      eventAtMs: eventDt.millisecondsSinceEpoch,
+      preAlertMinutes: _remPreMin,
+      repeatDaysMask: _remRepeatMask,
+    );
+    if (!mounted) return;
+    _remTitleCtrl.clear();
+    setState(() => _remError = '');
+    widget.onRemindersChanged(updated);
+    final p = widget.palette;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: p.surface2,
+        content: Text(
+          'Reminder "$title" set for ${_formatTimeOfDay(_remTime)} (${_formatRepeatLabel(_remRepeatMask)})',
+          style: TextStyle(color: p.text),
+        ),
+      ),
+    );
+  }
+
+  String _formatRepeatLabel(int mask) {
+    if (mask == 0) return 'Once';
+    if (mask == _everydayMask) return 'Every day';
+    if (mask == _weekdaysMask) return 'Mon–Fri';
+    return _formatDaysMask(mask);
+  }
+
+  String _formatReminderCountdown(int eventAtMs, bool dueSent) {
+    final diffMs = eventAtMs - DateTime.now().millisecondsSinceEpoch;
+    if (diffMs <= 0) {
+      final agoMin = (-diffMs) ~/ 60000;
+      if (agoMin < 1) return dueSent ? 'Triggered' : 'Due now';
+      return '${agoMin}m ago';
+    }
+    final totalSec = (diffMs / 1000).ceil();
+    if (totalSec < 60) return 'in ${totalSec}s';
+    final totalMin = totalSec ~/ 60;
+    final remSec = totalSec % 60;
+    if (totalMin < 60) return 'in ${totalMin}m ${remSec.toString().padLeft(2, '0')}s';
+    final hrs = totalMin ~/ 60;
+    final mins = totalMin % 60;
+    return 'in ${hrs}h ${mins.toString().padLeft(2, '0')}m';
+  }
+
+  String _formatReminderClockTime(int eventAtMs) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(eventAtMs);
+    final hr12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final min = dt.minute.toString().padLeft(2, '0');
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    final now = DateTime.now();
+    final dayLabel = (dt.year == now.year && dt.month == now.month && dt.day == now.day)
+        ? 'Today'
+        : 'Next';
+    return '$dayLabel · $hr12:$min $ampm';
+  }
+
+  void _showLockedScheduleMessage() {
+    final p = widget.palette;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: p.surface2,
+        content: Text(
+          'This schedule is active right now and cannot be paused or deleted until its end time.',
+          style: TextStyle(color: p.text),
+        ),
+      ),
+    );
   }
 
   @override
@@ -802,13 +966,20 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
                                           borderRadius: BorderRadius.circular(999),
                                           border: Border.all(color: p.success.withValues(alpha: 0.45)),
                                         ),
-                                        child: Text(
-                                          'Active now',
-                                          style: TextStyle(
-                                            color: p.success,
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.lock_rounded, size: 10.5, color: p.success),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              'Active · Locked',
+                                              style: TextStyle(
+                                                color: p.success,
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                   ],
@@ -826,11 +997,16 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
                             ),
                           ),
                           Switch(
-                            activeThumbColor: p.accent,
+                            activeThumbColor: activeNow ? p.muted : p.accent,
                             value: enabled,
                             onChanged: (val) async {
-                              final updated = await NativeBridge.toggleSchedule(id, val);
-                              widget.onSchedulesChanged(updated);
+                              if (activeNow && !val) {
+                                _showLockedScheduleMessage();
+                                return;
+                              }
+                              final res = await NativeBridge.toggleSchedule(id, val);
+                              widget.onSchedulesChanged(res.schedules);
+                              if (!res.ok && mounted) _showLockedScheduleMessage();
                               widget.onRefreshState();
                             },
                           ),
@@ -845,16 +1021,25 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
                               style: TextStyle(color: p.muted, fontSize: 12.5),
                             ),
                           ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(Icons.delete_outline_rounded, color: p.muted, size: 20),
-                            tooltip: 'Delete schedule',
-                            onPressed: () async {
-                              final updated = await NativeBridge.deleteSchedule(id);
-                              widget.onSchedulesChanged(updated);
-                              widget.onRefreshState();
-                            },
-                          ),
+                          if (activeNow)
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.lock_outline_rounded, color: p.muted, size: 19),
+                              tooltip: 'Locked while active',
+                              onPressed: _showLockedScheduleMessage,
+                            )
+                          else
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.delete_outline_rounded, color: p.muted, size: 20),
+                              tooltip: 'Delete schedule',
+                              onPressed: () async {
+                                final res = await NativeBridge.deleteSchedule(id);
+                                widget.onSchedulesChanged(res.schedules);
+                                if (!res.ok && mounted) _showLockedScheduleMessage();
+                                widget.onRefreshState();
+                              },
+                            ),
                         ],
                       ),
                     ],
@@ -862,6 +1047,217 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
                 ),
               );
             }),
+
+          const SizedBox(height: 16),
+
+          // Daily / Repeating Reminders inside Schedules section
+          EmberCard(
+            p: p,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.notifications_active_outlined, color: p.accent, size: 19),
+                        const SizedBox(width: 8),
+                        Text('Daily reminders', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 16)),
+                      ],
+                    ),
+                    Text(
+                      widget.reminders.isEmpty
+                          ? '5m before + on-time'
+                          : '${widget.reminders.length} active',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _remTitleCtrl,
+                  style: TextStyle(color: p.text, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. Study DSA at 7:00 PM',
+                    hintStyle: TextStyle(color: p.muted.withValues(alpha: 0.65), fontSize: 13),
+                    filled: true,
+                    fillColor: p.surface2,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.border)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.border)),
+                  ),
+                  onChanged: (_) {
+                    if (_remError.isNotEmpty) setState(() => _remError = '');
+                  },
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ActionChip(
+                      avatar: Icon(Icons.schedule_rounded, size: 15, color: p.accent),
+                      backgroundColor: p.surface2,
+                      side: BorderSide(color: p.border),
+                      label: Text(
+                        _formatTimeOfDay(_remTime),
+                        style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      onPressed: _pickReminderTime,
+                    ),
+                    DropdownButtonHideUnderline(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: DropdownButton<int>(
+                          value: _remPreMin,
+                          isDense: true,
+                          dropdownColor: p.surface2,
+                          style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+                          items: const [
+                            DropdownMenuItem(value: 5, child: Text('5m before')),
+                            DropdownMenuItem(value: 10, child: Text('10m before')),
+                            DropdownMenuItem(value: 15, child: Text('15m before')),
+                            DropdownMenuItem(value: 30, child: Text('30m before')),
+                            DropdownMenuItem(value: 0, child: Text('At time only')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _remPreMin = v);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final opt in [
+                      (label: 'Every day', mask: _everydayMask),
+                      (label: 'Weekdays', mask: _weekdaysMask),
+                      (label: 'Once', mask: 0),
+                    ]) ...[
+                      ChoiceChip(
+                        label: Text(
+                          opt.label,
+                          style: TextStyle(
+                            color: _remRepeatMask == opt.mask ? Colors.white : p.text,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        selected: _remRepeatMask == opt.mask,
+                        selectedColor: p.accent,
+                        backgroundColor: p.surface2,
+                        side: BorderSide(color: _remRepeatMask == opt.mask ? p.accent : p.border),
+                        showCheckmark: false,
+                        onSelected: (_) => setState(() => _remRepeatMask = opt.mask),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+                if (_remError.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(_remError, style: TextStyle(color: p.warning, fontSize: 12)),
+                ],
+                const SizedBox(height: 10),
+                EmberHeroButton(
+                  p: p,
+                  height: 42,
+                  label: 'Add reminder',
+                  icon: Icons.add_alarm_rounded,
+                  onPressed: _submitReminder,
+                ),
+                if (widget.reminders.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Add a daily reminder like "Study DSA" at 7:00 PM — you\'ll get reminded every day even when the app is closed.',
+                    style: TextStyle(color: p.muted, fontSize: 12),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  ...widget.reminders.map((r) {
+                    final id = (r['id'] as num).toInt();
+                    final title = (r['title'] ?? '').toString();
+                    final eventAtMs = (r['eventAtMs'] as num).toInt();
+                    final preMin = (r['preAlertMinutes'] as num?)?.toInt() ?? 5;
+                    final repeatMask = (r['repeatDaysMask'] as num?)?.toInt() ?? 0;
+                    final dueSent = r['dueAlertSent'] == true;
+                    final cd = _formatReminderCountdown(eventAtMs, dueSent);
+                    final repeatLabel = _formatRepeatLabel(repeatMask);
+                    final sub = '${_formatReminderClockTime(eventAtMs)}  ·  $repeatLabel  ·  ${preMin > 0 ? '${preMin}m before' : 'At time'}';
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: p.subtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 13.5),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(sub, style: TextStyle(color: p.muted, fontSize: 11.5)),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: p.surface2,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: p.border),
+                            ),
+                            child: Text(
+                              cd,
+                              style: TextStyle(color: p.accent, fontSize: 11.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(Icons.check_circle_outline_rounded, size: 20, color: p.success),
+                            tooltip: 'Mark done',
+                            onPressed: () async {
+                              final updated = await NativeBridge.completeReminder(id);
+                              widget.onRemindersChanged(updated);
+                            },
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(Icons.delete_outline_rounded, size: 19, color: p.muted),
+                            tooltip: 'Delete',
+                            onPressed: () async {
+                              final updated = await NativeBridge.deleteReminder(id);
+                              widget.onRemindersChanged(updated);
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

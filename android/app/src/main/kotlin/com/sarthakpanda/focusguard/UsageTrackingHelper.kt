@@ -45,7 +45,9 @@ object UsageTrackingHelper {
 
     private fun isExcludedSystemPackage(pkg: String): Boolean {
         val low = pkg.lowercase(Locale.US)
-        return low == "com.android.systemui" || isLauncherPackage(pkg)
+        // Only exclude SystemUI overlays (status bar / volume / shade).
+        // Home screen / launcher time IS counted toward total screen time.
+        return low == "com.android.systemui"
     }
 
     private fun isLauncherPackage(pkg: String): Boolean {
@@ -235,11 +237,7 @@ object UsageTrackingHelper {
                 when (event.eventType) {
                     UsageEvents.Event.ACTIVITY_RESUMED -> {
                         if (isExcludedSystemPackage(pkg)) {
-                            if (ownerKey != null) {
-                                creditSegment(ownerKey!!.pkg, segStartMs, ts)
-                                ownerKey = null
-                            }
-                            openKeys.clear()
+                            // Do not wipe openKeys on transient SystemUI overlays.
                         } else if (!openKeys.contains(key)) {
                             if (ownerKey != null && ownerKey != key) {
                                 creditSegment(ownerKey!!.pkg, segStartMs, ts)
@@ -324,11 +322,7 @@ object UsageTrackingHelper {
                     when (cEvent.eventType) {
                         UsageEvents.Event.ACTIVITY_RESUMED -> {
                             if (isExcludedSystemPackage(pkg)) {
-                                if (cOwner != null) {
-                                    creditCustom(cOwner!!.pkg, cSegStart, ts)
-                                    cOwner = null
-                                }
-                                cOpen.clear()
+                                // Do not wipe openKeys on transient SystemUI overlays.
                             } else if (!cOpen.contains(key)) {
                                 if (cOwner != null && cOwner != key) {
                                     creditCustom(cOwner!!.pkg, cSegStart, ts)
