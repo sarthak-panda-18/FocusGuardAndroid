@@ -330,15 +330,11 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: BoxDecoration(
-                                          color: isFocusActive
-                                              ? (isFocusPaused ? p.warning : p.success)
-                                              : (hasActiveSchedule ? p.success : p.accent),
-                                          shape: BoxShape.circle,
-                                        ),
+                                      LivePulseDot(
+                                        size: 8,
+                                        color: isFocusActive
+                                            ? (isFocusPaused ? p.warning : p.success)
+                                            : (hasActiveSchedule ? p.success : p.accent),
                                       ),
                                       const SizedBox(width: 6),
                                       Text(

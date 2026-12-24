@@ -437,30 +437,39 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
             ],
 
             // Hero Daily Limit Ring Card (responsive size + smooth animated progress ring!)
-            SmoothTapScale(
-              pressedScale: 0.985,
-              onTap: () => _openDailyLimitSheet(dailyLimitMinutes),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      p.surface,
-                      Color.lerp(p.surface, p.surface2, p.isDark ? 0.25 : 0.16) ?? p.surface,
+            EmberEntrance(
+              delayMs: 0,
+              child: SmoothTapScale(
+                pressedScale: 0.985,
+                onTap: () => _openDailyLimitSheet(dailyLimitMinutes),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.lerp(p.surface, Colors.white, p.isDark ? 0.03 : 0.4) ?? p.surface,
+                        p.surface,
+                        Color.lerp(p.surface, p.surface2, p.isDark ? 0.35 : 0.22) ?? p.surface,
+                      ],
+                      stops: const [0.0, 0.45, 1.0],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.92 : 0.72)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: p.isDark ? 0.28 : 0.048),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                      BoxShadow(
+                        color: p.accent.withValues(alpha: p.isDark ? 0.08 : 0.035),
+                        blurRadius: 30,
+                        offset: const Offset(0, 4),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.6)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: p.isDark ? 0.24 : 0.032),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
                 child: Column(
                   children: [
                     LayoutBuilder(
@@ -495,6 +504,7 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                                       fontSize: ringSize < 165 ? 22 : 25,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -0.5,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
                                     ),
                                   ),
                                   if (isTodaySummary) ...[
@@ -548,89 +558,145 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                 ),
               ),
             ),
+            ),
             const SizedBox(height: 14),
 
             // 2 Clean Minimal Metric Tiles (matching reference: big bold stat + muted label)
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.6)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$unlocks',
-                          style: TextStyle(
-                            color: p.text,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
+            EmberEntrance(
+              delayMs: 60,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(p.surface, Colors.white, p.isDark ? 0.025 : 0.35) ?? p.surface,
+                            Color.lerp(p.surface, p.surface2, p.isDark ? 0.32 : 0.18) ?? p.surface,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.68)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: p.isDark ? 0.22 : 0.036),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Phone\nunlocks',
-                          style: TextStyle(color: p.muted, fontSize: 14, height: 1.25),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$unlocks',
+                            style: TextStyle(
+                              color: p.text,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.6,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Phone\nunlocks',
+                            style: TextStyle(color: p.muted, fontSize: 14, height: 1.25),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.6)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${streakDays}d',
-                          style: TextStyle(
-                            color: p.text,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(p.surface, Colors.white, p.isDark ? 0.025 : 0.35) ?? p.surface,
+                            Color.lerp(p.surface, p.surface2, p.isDark ? 0.32 : 0.18) ?? p.surface,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.68)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: p.isDark ? 0.22 : 0.036),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Streak\n$workDevPct% work',
-                          style: TextStyle(color: p.muted, fontSize: 14, height: 1.25),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${streakDays}d',
+                            style: TextStyle(
+                              color: p.text,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.6,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Streak\n$workDevPct% work',
+                            style: TextStyle(color: p.muted, fontSize: 14, height: 1.25),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 
             // Full-width Espresso Pill CTA (matching "Study lock 6-9 PM" pill)
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: p.isDark ? const Color(0xFFEFE5D8) : const Color(0xFF30241D),
-                  foregroundColor: p.isDark ? const Color(0xFF261C16) : Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                ),
-                onPressed: activeSchedule != null ? widget.onOpenSchedules : widget.onOpenFocus,
-                child: Text(
-                  pillLabel,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.1),
+            EmberEntrance(
+              delayMs: 110,
+              child: SmoothTapScale(
+                pressedScale: 0.97,
+                onTap: activeSchedule != null ? widget.onOpenSchedules : widget.onOpenFocus,
+                child: Container(
+                  width: double.infinity,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: p.isDark
+                          ? const [Color(0xFFF6ECE0), Color(0xFFE7DACA)]
+                          : const [Color(0xFF3E3027), Color(0xFF2B2019)],
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: p.isDark ? 0.3 : 0.16),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      pillLabel,
+                      style: TextStyle(
+                        color: p.isDark ? const Color(0xFF261C16) : Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -972,7 +1038,12 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                                       const SizedBox(width: 6),
                                       Text(
                                         formatDuration(sec),
-                                        style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 13),
+                                        style: TextStyle(
+                                          color: p.text,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -982,11 +1053,16 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                                       Expanded(
                                         child: ClipRRect(
                                           borderRadius: BorderRadius.circular(4),
-                                          child: LinearProgressIndicator(
-                                            value: ratio,
-                                            minHeight: 5,
-                                            backgroundColor: p.subtle,
-                                            valueColor: AlwaysStoppedAnimation<Color>(p.accent),
+                                          child: TweenAnimationBuilder<double>(
+                                            tween: Tween<double>(end: ratio),
+                                            duration: const Duration(milliseconds: 420),
+                                            curve: Curves.easeOutCubic,
+                                            builder: (_, v, _) => LinearProgressIndicator(
+                                              value: v,
+                                              minHeight: 5,
+                                              backgroundColor: p.subtle,
+                                              valueColor: AlwaysStoppedAnimation<Color>(p.accent),
+                                            ),
                                           ),
                                         ),
                                       ),

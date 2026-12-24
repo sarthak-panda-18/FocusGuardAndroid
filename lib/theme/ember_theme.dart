@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class EmberPalette {
@@ -111,41 +112,230 @@ class _AmbientWashPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = bg);
 
-    // Subtle soft paper/linen top-right warm glow
+    // 1. Subtle diagonal warm tonal base gradient (paper / brushed espresso feel)
+    final topColor = Color.lerp(bg, accent, isDark ? 0.035 : 0.025) ?? bg;
+    final botColor = Color.lerp(bg, Colors.black, isDark ? 0.16 : 0.03) ?? bg;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [topColor, bg, botColor],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(rect),
+    );
+
+    // 2. Soft top-right terracotta ambient bloom
     canvas.drawRect(
       rect,
       Paint()
         ..shader = RadialGradient(
-          center: const Alignment(0.9, -0.88),
-          radius: 1.0,
+          center: const Alignment(0.92, -0.84),
+          radius: 1.05,
           colors: [
-            accent.withValues(alpha: isDark ? 0.11 : 0.055),
+            accent.withValues(alpha: isDark ? 0.14 : 0.08),
             bg.withValues(alpha: 0.0),
           ],
         ).createShader(rect),
     );
 
-    // Soft bottom-left balancing wash
+    // 3. Soft mid-left balancing warm sand/espresso bloom
     canvas.drawRect(
       rect,
       Paint()
         ..shader = RadialGradient(
-          center: const Alignment(-0.85, 0.9),
-          radius: 0.95,
+          center: const Alignment(-0.92, 0.15),
+          radius: 0.85,
           colors: [
-            (isDark ? const Color(0xFF4A372B) : const Color(0xFFE7DACB))
-                .withValues(alpha: isDark ? 0.14 : 0.35),
+            (isDark ? const Color(0xFF5A4030) : const Color(0xFFE3D2BD))
+                .withValues(alpha: isDark ? 0.13 : 0.34),
             bg.withValues(alpha: 0.0),
           ],
         ).createShader(rect),
     );
+
+    // 4. Bottom-right subtle depth pool
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.75, 0.92),
+          radius: 0.9,
+          colors: [
+            (isDark ? const Color(0xFF3E2D22) : const Color(0xFFE8DAC8))
+                .withValues(alpha: isDark ? 0.18 : 0.28),
+            bg.withValues(alpha: 0.0),
+          ],
+        ).createShader(rect),
+    );
+
+    // 5. Fine architectural micro-dot grid texture (cached once by RepaintBoundary)
+    final dotPaint = Paint()
+      ..color = (isDark ? Colors.white : const Color(0xFF5C4738))
+          .withValues(alpha: isDark ? 0.028 : 0.036);
+    const step = 22.0;
+    for (double y = 11.0; y < size.height; y += step) {
+      final offsetX = ((y ~/ step).isOdd) ? step * 0.5 : 0.0;
+      for (double x = offsetX; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 0.75, dotPaint);
+      }
+    }
+
+    // 6. Ultra-fine organic stationery grain (deterministic pseudo-random, zero flicker)
+    final rng = math.Random(42);
+    final grainLight = Paint()
+      ..color = Colors.white.withValues(alpha: isDark ? 0.022 : 0.14);
+    final grainDark = Paint()
+      ..color = const Color(0xFF3A281C).withValues(alpha: isDark ? 0.08 : 0.028);
+    final count = ((size.width * size.height) / 1400).clamp(180, 750).toInt();
+    for (int i = 0; i < count; i++) {
+      final gx = rng.nextDouble() * size.width;
+      final gy = rng.nextDouble() * size.height;
+      final r = 0.55 + rng.nextDouble() * 0.65;
+      canvas.drawCircle(Offset(gx, gy), r, i.isEven ? grainLight : grainDark);
+    }
   }
 
   @override
   bool shouldRepaint(covariant _AmbientWashPainter old) =>
       old.isDark != isDark || old.bg != bg || old.accent != accent;
+}
+
+/// Tiny GPU-friendly pulsing status halo dot (24x24px RepaintBoundary).
+class LivePulseDot extends StatefulWidget {
+  final Color color;
+  final double size;
+  const LivePulseDot({super.key, required this.color, this.size = 8});
+
+  @override
+  State<LivePulseDot> createState() => _LivePulseDotState();
+}
+
+class _LivePulseDotState extends State<LivePulseDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final box = widget.size * 2.1;
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size + 4,
+        height: widget.size + 4,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            AnimatedBuilder(
+              animation: _ctrl,
+              builder: (_, _) {
+                final t = Curves.easeOut.transform(_ctrl.value);
+                final scale = 0.8 + (t * 1.15);
+                final alpha = (1.0 - t) * 0.45;
+                return Transform.scale(
+                  scale: scale,
+                  child: Container(
+                    width: box * 0.62,
+                    height: box * 0.62,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.color.withValues(alpha: alpha),
+                    ),
+                  ),
+                );
+              },
+            ),
+            Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.color.withValues(alpha: 0.45),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tactile zero-jank entrance glide using pure GPU Transform (no saveLayer Opacity).
+class EmberEntrance extends StatefulWidget {
+  final Widget child;
+  final int delayMs;
+  const EmberEntrance({super.key, required this.child, this.delayMs = 0});
+
+  @override
+  State<EmberEntrance> createState() => _EmberEntranceState();
+}
+
+class _EmberEntranceState extends State<EmberEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _curve;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    _curve = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+    if (widget.delayMs <= 0) {
+      _ctrl.forward();
+    } else {
+      Future.delayed(Duration(milliseconds: widget.delayMs), () {
+        if (mounted) _ctrl.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _curve,
+      builder: (_, child) {
+        final v = _curve.value;
+        return Transform.translate(
+          offset: Offset(0, (1.0 - v) * 14.0),
+          child: Transform.scale(
+            scale: 0.975 + (v * 0.025),
+            child: child,
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
 }
 
 /// Tactile zero-jank press scale micro-interaction (pure GPU Transform).
@@ -210,24 +400,58 @@ class EmberCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
+            Color.lerp(p.surface, Colors.white, p.isDark ? 0.025 : 0.35) ?? p.surface,
             p.surface,
-            Color.lerp(p.surface, p.surface2, p.isDark ? 0.35 : 0.22) ?? p.surface,
+            Color.lerp(p.surface, p.surface2, p.isDark ? 0.42 : 0.28) ?? p.surface,
           ],
+          stops: const [0.0, 0.45, 1.0],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.9 : 0.65)),
+        border: Border.all(color: p.border.withValues(alpha: p.isDark ? 0.92 : 0.72)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: p.isDark ? 0.22 : 0.032),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: p.isDark ? 0.28 : 0.045),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.isDark ? 0.18 : 0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
           ),
         ],
       ),
-      padding: padding,
-      child: Material(
-        color: Colors.transparent,
-        child: child,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Stack(
+          children: [
+            // Crisp top inner specular highlight hairline for tactile ceramic depth
+            Positioned(
+              left: 16,
+              right: 16,
+              top: 0,
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.0),
+                      Colors.white.withValues(alpha: p.isDark ? 0.11 : 0.85),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: padding,
+              child: Material(
+                color: Colors.transparent,
+                child: child,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -268,52 +492,73 @@ class EmberHeroButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final disabled = onPressed == null;
-    return Opacity(
-      opacity: disabled ? 0.5 : 1.0,
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          gradient: p.heroGradient,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: p.heroBorder),
-          boxShadow: [
-            BoxShadow(
-              color: p.heroMid.withValues(alpha: 0.35),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
+    return SmoothTapScale(
+      pressedScale: 0.965,
+      onTap: disabled ? null : onPressed,
+      child: Opacity(
+        opacity: disabled ? 0.5 : 1.0,
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            gradient: p.heroGradient,
             borderRadius: BorderRadius.circular(14),
-            onTap: onPressed,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, color: p.heroFg, size: 18),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: p.heroFg,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
+            border: Border.all(color: p.heroBorder),
+            boxShadow: [
+              BoxShadow(
+                color: p.heroMid.withValues(alpha: 0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  top: 0,
+                  child: Container(
+                    height: 1,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.28),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, color: p.heroFg, size: 18),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: p.heroFg,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
