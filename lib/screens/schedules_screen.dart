@@ -305,12 +305,6 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 14),
                                   ),
-                                  subtitle: Text(
-                                    pkg,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: p.muted, fontSize: 11.5),
-                                  ),
                                   trailing: Checkbox(
                                     activeColor: p.accent,
                                     checkColor: p.isDark ? p.bg : Colors.white,

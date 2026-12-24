@@ -288,7 +288,6 @@ class _FocusScreenState extends State<FocusScreen> with AutomaticKeepAliveClient
                               )
                             : Icon(Icons.apps, color: p.accent),
                         title: Text(name, style: TextStyle(color: p.text, fontSize: 14)),
-                        subtitle: Text(pkg, style: TextStyle(color: p.muted, fontSize: 11)),
                         value: blocked,
                         onChanged: (val) async {
                           await NativeBridge.toggleBlockedPackage(pkg, val);
