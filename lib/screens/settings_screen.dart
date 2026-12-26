@@ -28,12 +28,21 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _nameCtrl;
   bool _hydrated = false;
+  Map<String, int> _aiUsage = const {'requestsToday': 0, 'requestsMonth': 0, 'tokensMonth': 0};
 
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController();
     _sync();
+    _loadAiUsage();
+  }
+
+  Future<void> _loadAiUsage() async {
+    try {
+      final u = await NativeBridge.getAiUsage();
+      if (mounted) setState(() => _aiUsage = u);
+    } catch (_) {}
   }
 
   @override
@@ -260,6 +269,121 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ShieldPermissionsCard(
             palette: p,
             permissions: widget.permissions,
+          ),
+          const SizedBox(height: 14),
+
+          // Focus Assistant Local AI Usage Counters (matching Windows)
+          EmberCard(
+            p: p,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Focus Assistant', style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 16)),
+                          const SizedBox(height: 2),
+                          Text('Built-in AI chat ready with zero API key setup. Falls back offline when needed.', style: TextStyle(color: p.muted, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: p.success.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text('● Ready', style: TextStyle(color: p.success, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${_aiUsage['requestsToday'] ?? 0}', style: TextStyle(color: p.text, fontSize: 20, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text('Today', style: TextStyle(color: p.muted, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${_aiUsage['requestsMonth'] ?? 0}', style: TextStyle(color: p.text, fontSize: 20, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text('This month', style: TextStyle(color: p.muted, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${_aiUsage['tokensMonth'] ?? 0}', style: TextStyle(color: p.text, fontSize: 20, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text('Est. tokens', style: TextStyle(color: p.muted, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Usage is tracked locally on this phone.', style: TextStyle(color: p.muted, fontSize: 11.5)),
+                    ),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: p.text,
+                        side: BorderSide(color: p.border),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () async {
+                        await NativeBridge.resetAiUsage();
+                        await _loadAiUsage();
+                      },
+                      child: const Text('Reset counters', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
 

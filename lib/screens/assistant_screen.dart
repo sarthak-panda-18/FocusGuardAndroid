@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../services/native_bridge.dart';
 import '../theme/ember_theme.dart';
 
 /// Replace with your dedicated Android Cloudflare Worker URL once deployed
@@ -175,7 +176,10 @@ class _AssistantScreenState extends State<AssistantScreen>
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         final json = jsonDecode(body);
         if (json is Map && json['reply'] is String && (json['reply'] as String).trim().isNotEmpty) {
-          return (json['reply'] as String).trim();
+          final reply = (json['reply'] as String).trim();
+          final estTokens = ((prompt.length + reply.length) / 4).ceil() + 60;
+          NativeBridge.recordAiUsage(estTokens);
+          return reply;
         }
       }
       return _buildLocalReply(prompt);

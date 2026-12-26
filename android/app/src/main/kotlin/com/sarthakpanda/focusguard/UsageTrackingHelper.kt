@@ -64,7 +64,7 @@ object UsageTrackingHelper {
         return try {
             val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val now = System.currentTimeMillis()
-            val events = usm.queryEvents(now - 90_000L, now)
+            val events = usm.queryEvents(now - (6 * 60 * 60_000L), now)
             val ev = UsageEvents.Event()
             var latestPkg: String? = null
             var latestTs = 0L

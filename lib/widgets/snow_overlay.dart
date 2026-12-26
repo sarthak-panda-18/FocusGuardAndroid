@@ -26,8 +26,8 @@ class _Snowflake {
   });
 }
 
-/// Lightweight click-through falling Christmas snow particles overlay.
-/// Adapts automatically for Dark (soft white) and Light (white + subtle slate-blue rim) themes.
+/// Zero-rebuild GPU-friendly falling Christmas snow overlay.
+/// Uses a repaint ValueNotifier directly on CustomPainter so it never calls setState() per frame.
 class SnowOverlay extends StatefulWidget {
   final bool enabled;
   final bool isDark;
@@ -44,9 +44,10 @@ class SnowOverlay extends StatefulWidget {
 
 class _SnowOverlayState extends State<SnowOverlay>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const int _count = 46;
+  static const int _count = 42;
   final math.Random _rng = math.Random();
   final List<_Snowflake> _flakes = [];
+  final ValueNotifier<int> _frame = ValueNotifier<int>(0);
   Ticker? _ticker;
   Duration _lastElapsed = Duration.zero;
   double _elapsedSec = 0;
@@ -109,7 +110,7 @@ class _SnowOverlayState extends State<SnowOverlay>
         f.x = -0.02;
       }
     }
-    if (mounted) setState(() {});
+    _frame.value = _frame.value + 1;
   }
 
   @override
@@ -130,6 +131,7 @@ class _SnowOverlayState extends State<SnowOverlay>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.dispose();
+    _frame.dispose();
     super.dispose();
   }
 
@@ -139,7 +141,7 @@ class _SnowOverlayState extends State<SnowOverlay>
     return IgnorePointer(
       child: RepaintBoundary(
         child: CustomPaint(
-          painter: _SnowPainter(flakes: _flakes, isDark: widget.isDark),
+          painter: _SnowPainter(flakes: _flakes, isDark: widget.isDark, repaint: _frame),
           size: Size.infinite,
         ),
       ),
@@ -151,7 +153,11 @@ class _SnowPainter extends CustomPainter {
   final List<_Snowflake> flakes;
   final bool isDark;
 
-  const _SnowPainter({required this.flakes, required this.isDark});
+  _SnowPainter({
+    required this.flakes,
+    required this.isDark,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -179,5 +185,6 @@ class _SnowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SnowPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _SnowPainter oldDelegate) =>
+      oldDelegate.isDark != isDark || oldDelegate.flakes != flakes;
 }

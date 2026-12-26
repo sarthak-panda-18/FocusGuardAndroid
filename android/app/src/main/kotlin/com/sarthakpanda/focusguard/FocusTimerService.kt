@@ -29,6 +29,7 @@ class FocusTimerService : Service() {
         const val ACTION_RESUME = "com.sarthakpanda.focusguard.TIMER_RESUME"
         const val ACTION_STOP = "com.sarthakpanda.focusguard.TIMER_STOP"
         const val ACTION_REFRESH_BUBBLE = "com.sarthakpanda.focusguard.REFRESH_BUBBLE"
+        const val ACTION_ENSURE_WATCHDOG = "com.sarthakpanda.focusguard.ENSURE_WATCHDOG"
         private const val CHANNEL_TIMER = "focusguard_timer"
         private const val CHANNEL_ALERTS = "focusguard_alerts"
         private const val NOTIF_TIMER_ID = 2001
@@ -46,10 +47,11 @@ class FocusTimerService : Service() {
 
     private val watchdogRunnable = object : Runnable {
         override fun run() {
-            if (BlocklistStore.hasAnyActiveBlockRules(applicationContext)) {
+            val hasRules = BlocklistStore.hasAnyActiveBlockRules(applicationContext)
+            if (hasRules) {
                 val now = System.currentTimeMillis()
                 val fgPkg = UsageTrackingHelper.getCurrentForegroundPackage(applicationContext)
-                if (fgPkg != null && fgPkg != packageName && now - lastWatchdogTriggerMs >= 450L) {
+                if (fgPkg != null && fgPkg != packageName && now - lastWatchdogTriggerMs >= 300L) {
                     val reason = BlocklistStore.getPackageBlockReason(applicationContext, fgPkg)
                     if (reason != null) {
                         lastWatchdogTriggerMs = now
@@ -59,14 +61,24 @@ class FocusTimerService : Service() {
                         enforceBlockOverlay(label, reason)
                     }
                 }
-                handler.postDelayed(this, 400L)
+                handler.postDelayed(this, 220L)
             } else {
                 removeLockOverlay()
+                handler.postDelayed(this, 1000L)
             }
         }
     }
 
     private fun enforceBlockOverlay(label: String, reason: String) {
+        // Strictly kick blocked app back to Home immediately
+        try {
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            }
+            startActivity(homeIntent)
+        } catch (_: Exception) {}
+
         // Direct WindowManager overlay bypasses OEM (Vivo/Xiaomi/Oppo) Background Activity Launch blocks!
         if (Settings.canDrawOverlays(this)) {
             showDirectLockOverlay(label, reason)
@@ -230,9 +242,11 @@ class FocusTimerService : Service() {
             } else {
                 broadcastState(0, false, false, false)
                 removeBubble()
-                removeLockOverlay()
-                stopSelfClean()
-                return
+                if (!BlocklistStore.hasAnyActiveBlockRules(applicationContext)) {
+                    removeLockOverlay()
+                    stopSelfClean()
+                    return
+                }
             }
 
             handler.postDelayed(this, 1000L)
@@ -282,6 +296,17 @@ class FocusTimerService : Service() {
             }
             ACTION_REFRESH_BUBBLE -> {
                 syncBubble()
+                return START_STICKY
+            }
+            ACTION_ENSURE_WATCHDOG -> {
+                val notif = buildTimerNotification(0, false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(NOTIF_TIMER_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                } else {
+                    startForeground(NOTIF_TIMER_ID, notif)
+                }
+                handler.removeCallbacks(watchdogRunnable)
+                handler.postDelayed(watchdogRunnable, 150L)
                 return START_STICKY
             }
         }

@@ -11,6 +11,28 @@ class NativeBridge {
   static const MethodChannel _ch = MethodChannel('com.sarthakpanda.focusguard/native');
   static const EventChannel _ev = EventChannel('com.sarthakpanda.focusguard/events');
 
+  static Future<Map<String, int>> getAiUsage() async {
+    final raw = await _ch.invokeMethod<Map>('getAiUsage');
+    if (raw == null) return {'requestsToday': 0, 'requestsMonth': 0, 'tokensMonth': 0};
+    return {
+      'requestsToday': (raw['requestsToday'] as num?)?.toInt() ?? 0,
+      'requestsMonth': (raw['requestsMonth'] as num?)?.toInt() ?? 0,
+      'tokensMonth': (raw['tokensMonth'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  static Future<void> recordAiUsage(int estimatedTokens) async {
+    try {
+      await _ch.invokeMethod('recordAiUsage', {'tokens': estimatedTokens});
+    } catch (_) {}
+  }
+
+  static Future<void> resetAiUsage() async {
+    try {
+      await _ch.invokeMethod('resetAiUsage');
+    } catch (_) {}
+  }
+
   static const List<StudyField> studyCatalog = [
     StudyField('Computer Science & IT', [
       'Computer Networks',

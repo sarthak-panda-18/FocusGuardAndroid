@@ -110,6 +110,9 @@ class MainActivity : FlutterActivity() {
                 "getState" -> {
                     thread {
                         val json = BlocklistStore.getStateJson(applicationContext).toString()
+                        if (BlocklistStore.hasAnyActiveBlockRules(applicationContext)) {
+                            ensureWatchdogServiceRunning()
+                        }
                         mainHandler.post { result.success(json) }
                     }
                 }
@@ -129,6 +132,48 @@ class MainActivity : FlutterActivity() {
                         val json = UsageTrackingHelper.getDashboardSummary(applicationContext, dayOffset, dateKey).toString()
                         mainHandler.post { result.success(json) }
                     }
+                }
+                "getAiUsage" -> {
+                    val p = BlocklistStore.prefs(applicationContext)
+                    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                    val month = today.substring(0, 7)
+                    val reqToday = if (p.getString("ai_today_date", "") == today) p.getInt("ai_req_today", 0) else 0
+                    val reqMonth = if (p.getString("ai_month_stamp", "") == month) p.getInt("ai_req_month", 0) else 0
+                    val tokMonth = if (p.getString("ai_month_stamp", "") == month) p.getInt("ai_tokens_month", 0) else 0
+                    result.success(mapOf(
+                        "requestsToday" to reqToday,
+                        "requestsMonth" to reqMonth,
+                        "tokensMonth" to tokMonth
+                    ))
+                }
+                "recordAiUsage" -> {
+                    val tokens = (call.argument<Number>("tokens")?.toInt()) ?: 0
+                    val p = BlocklistStore.prefs(applicationContext)
+                    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                    val month = today.substring(0, 7)
+                    val reqToday = (if (p.getString("ai_today_date", "") == today) p.getInt("ai_req_today", 0) else 0) + 1
+                    val reqMonth = (if (p.getString("ai_month_stamp", "") == month) p.getInt("ai_req_month", 0) else 0) + 1
+                    val tokMonth = (if (p.getString("ai_month_stamp", "") == month) p.getInt("ai_tokens_month", 0) else 0) + tokens.coerceAtLeast(0)
+                    p.edit()
+                        .putString("ai_today_date", today)
+                        .putInt("ai_req_today", reqToday)
+                        .putString("ai_month_stamp", month)
+                        .putInt("ai_req_month", reqMonth)
+                        .putInt("ai_tokens_month", tokMonth)
+                        .apply()
+                    result.success(mapOf(
+                        "requestsToday" to reqToday,
+                        "requestsMonth" to reqMonth,
+                        "tokensMonth" to tokMonth
+                    ))
+                }
+                "resetAiUsage" -> {
+                    BlocklistStore.prefs(applicationContext).edit()
+                        .putInt("ai_req_today", 0)
+                        .putInt("ai_req_month", 0)
+                        .putInt("ai_tokens_month", 0)
+                        .apply()
+                    result.success(true)
                 }
                 "getReminders" -> {
                     thread {
@@ -184,6 +229,7 @@ class MainActivity : FlutterActivity() {
                     val pkgs = (call.argument<List<*>>("packages") ?: emptyList<Any>()).map { it.toString() }
                     thread {
                         val id = BlocklistStore.addSchedule(applicationContext, label, startMin, endMin, daysMask, pkgs)
+                        ensureWatchdogServiceRunning()
                         val json = BlocklistStore.getSchedulesJson(applicationContext).toString()
                         mainHandler.post { result.success(mapOf("id" to id, "schedules" to json)) }
                     }
@@ -220,6 +266,9 @@ class MainActivity : FlutterActivity() {
                             BlocklistStore.toggleManualBlockedPackage(applicationContext, pkg, blocked)
                         } else {
                             BlocklistStore.toggleBlockedPackage(applicationContext, pkg, blocked)
+                        }
+                        if (blocked) {
+                            ensureWatchdogServiceRunning()
                         }
                     }
                     result.success(true)
@@ -428,6 +477,15 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun ensureWatchdogServiceRunning() {
+        try {
+            val i = Intent(applicationContext, FocusTimerService::class.java).apply {
+                action = FocusTimerService.ACTION_ENSURE_WATCHDOG
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+        } catch (_: Exception) {}
     }
 
     private fun startTimerService() {

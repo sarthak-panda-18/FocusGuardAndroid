@@ -64,8 +64,8 @@ class FocusGuardWidgetProvider : AppWidgetProvider() {
                 .toInt()
                 .coerceIn(0, 100)
 
-            val isFocusActive = prefs.getBoolean("focus_active", false)
-            val isFocusPaused = prefs.getBoolean("focus_paused", false)
+            val isFocusActive = prefs.getBoolean("is_active", false)
+            val isFocusPaused = prefs.getBoolean("is_paused", false)
 
             views.setTextViewText(R.id.widget_time, formatDuration(todaySeconds))
             views.setTextViewText(R.id.widget_subtitle, "of ${formatLimit(limitMinutes)} limit · $pct%")
