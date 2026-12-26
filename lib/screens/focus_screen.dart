@@ -179,22 +179,18 @@ class _FocusScreenState extends State<FocusScreen> with AutomaticKeepAliveClient
       return;
     }
 
-    // Warn immediately if Accessibility Guard or Display Over Apps is missing so WhatsApp/apps are strictly blocked
-    final hasAcc = widget.permissions['accessibility'] == true;
+    // Warn if Display Over Apps is missing so blocked apps lock reliably (no Accessibility needed — safe for UPI/banking apps).
     final hasOverlay = widget.permissions['overlay'] == true;
-    if ((_blockSocial || _blockApps || _studyYouTubeOnly) && (!hasAcc || !hasOverlay) && mounted) {
+    if ((_blockSocial || _blockApps || _studyYouTubeOnly) && !hasOverlay && mounted) {
       final p = widget.palette;
-      final missingAcc = !hasAcc;
       final proceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: p.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: p.border)),
-          title: Text(missingAcc ? 'Enable Accessibility Guard' : 'Allow Display Over Apps', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+          title: Text('Allow Display Over Apps', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
           content: Text(
-            missingAcc
-                ? 'To strictly block WhatsApp, Instagram, and distracting apps on your phone, turn on Focus-Guard under Installed Services in Accessibility.'
-                : 'Grant "Display over other apps" so Focus-Guard can immediately lock WhatsApp & blocked apps on Vivo/Android 10+.',
+            'Grant "Display over other apps" so Focus-Guard can immediately lock blocked apps without needing Accessibility permission.',
             style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.45),
           ),
           actions: [
@@ -206,9 +202,9 @@ class _FocusScreenState extends State<FocusScreen> with AutomaticKeepAliveClient
               style: FilledButton.styleFrom(backgroundColor: p.heroMid),
               onPressed: () {
                 Navigator.pop(ctx, false);
-                NativeBridge.requestPermission(missingAcc ? 'accessibility' : 'overlay');
+                NativeBridge.requestPermission('overlay');
               },
-              child: Text(missingAcc ? 'Grant Accessibility' : 'Grant Overlay'),
+              child: const Text('Grant Overlay'),
             ),
           ],
         ),

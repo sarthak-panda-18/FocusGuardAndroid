@@ -46,3 +46,8 @@ app.*.map.json
 
 # Local design reference folder
 LoginPage/
+
+# Release signing secrets (never commit)
+android/key.properties
+android/*.jks
+android/app/*.jks

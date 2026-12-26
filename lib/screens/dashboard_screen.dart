@@ -800,15 +800,15 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                                   await NativeBridge.toggleBlockedPackage(pkg, next, instant: true);
                                   if (next && context.mounted) {
                                     final perms = await NativeBridge.getPermissionsStatus();
-                                    if (perms['accessibility'] != true && context.mounted) {
+                                    if (perms['overlay'] != true && context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
                                           backgroundColor: p.surface2,
-                                          content: Text('Enable Accessibility Guard to block $name immediately.', style: TextStyle(color: p.text)),
+                                          content: Text('Allow Display Over Apps to lock $name immediately.', style: TextStyle(color: p.text)),
                                           action: SnackBarAction(
-                                            label: 'Enable',
+                                            label: 'Allow',
                                             textColor: p.accent,
-                                            onPressed: () => NativeBridge.requestPermission('accessibility'),
+                                            onPressed: () => NativeBridge.requestPermission('overlay'),
                                           ),
                                         ),
                                       );

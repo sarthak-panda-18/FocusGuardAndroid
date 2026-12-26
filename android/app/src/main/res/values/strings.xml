@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Focus-Guard</string>
-    <string name="accessibility_service_description">Monitors active apps and browser/YouTube tabs during Focus Mode to enforce Study-Only YouTube filtering and block distracting websites and apps on-device. Nothing is uploaded.</string>
 </resources>

@@ -5,7 +5,6 @@ import '../theme/ember_theme.dart';
 bool hasAllShieldPermissions(Map<String, bool> permissions) {
   return permissions['usageStats'] == true &&
       permissions['vpn'] == true &&
-      permissions['accessibility'] == true &&
       permissions['overlay'] == true &&
       permissions['notifications'] == true &&
       permissions['battery'] == true;
@@ -27,7 +26,6 @@ class ShieldPermissionsCard extends StatelessWidget {
     final grantedCount = [
       permissions['usageStats'] == true,
       permissions['vpn'] == true,
-      permissions['accessibility'] == true,
       permissions['overlay'] == true,
       permissions['notifications'] == true,
       permissions['battery'] == true,
@@ -49,13 +47,13 @@ class ShieldPermissionsCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (grantedCount == 6 ? p.success : p.warning).withValues(alpha: 0.14),
+                  color: (grantedCount == 5 ? p.success : p.warning).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '$grantedCount/6 active',
+                  '$grantedCount/5 active',
                   style: TextStyle(
-                    color: grantedCount == 6 ? p.success : p.warning,
+                    color: grantedCount == 5 ? p.success : p.warning,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -82,13 +80,6 @@ class ShieldPermissionsCard extends StatelessWidget {
             sub: 'System-wide StevenBlack DNS domain blocking',
             granted: permissions['vpn'] == true,
             onGrant: () => NativeBridge.requestPermission('vpn'),
-          ),
-          ShieldPermissionRow(
-            p: p,
-            title: 'Accessibility Guard',
-            sub: 'Blocks distracting apps, schedules, browser tabs & Shorts',
-            granted: permissions['accessibility'] == true,
-            onGrant: () => NativeBridge.requestPermission('accessibility'),
           ),
           ShieldPermissionRow(
             p: p,
@@ -242,13 +233,6 @@ Future<void> showStartupPermissionsSheet({
                   sub: 'System-wide DNS domain blocking',
                   granted: permissions['vpn'] == true,
                   onGrant: () => NativeBridge.requestPermission('vpn'),
-                ),
-                ShieldPermissionRow(
-                  p: p,
-                  title: 'Accessibility Guard',
-                  sub: 'Blocks distracting apps, schedules & Shorts',
-                  granted: permissions['accessibility'] == true,
-                  onGrant: () => NativeBridge.requestPermission('accessibility'),
                 ),
                 ShieldPermissionRow(
                   p: p,

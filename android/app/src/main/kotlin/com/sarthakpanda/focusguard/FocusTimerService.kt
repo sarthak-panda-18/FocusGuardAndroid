@@ -46,7 +46,7 @@ class FocusTimerService : Service() {
 
     private val watchdogRunnable = object : Runnable {
         override fun run() {
-            if (BlocklistStore.isFocusCurrentlyBlocking(applicationContext)) {
+            if (BlocklistStore.hasAnyActiveBlockRules(applicationContext)) {
                 val now = System.currentTimeMillis()
                 val fgPkg = UsageTrackingHelper.getCurrentForegroundPackage(applicationContext)
                 if (fgPkg != null && fgPkg != packageName && now - lastWatchdogTriggerMs >= 450L) {

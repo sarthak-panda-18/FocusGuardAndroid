@@ -117,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Text(
             'Focus-Guard keeps all usage analytics, phone unlock counts, scheduled reminders, app focus settings, and blocklists strictly on your Android device inside local storage (focusguard.db).\n\n'
             '• Zero accounts, ads, or cloud tracking.\n'
-            '• AccessibilityService inspects foreground window/video titles locally in memory only during Focus Mode.\n'
+            '• Zero Accessibility permission: Focus-Guard never reads your screen content, so UPI & banking apps (Paytm, PhonePe, GPay) work without restriction.\n'
             '• VpnService filters DNS locally on-device without forwarding personal traffic through remote VPN servers.\n'
             '• Remote host lists are downloaded read-only from open-source StevenBlack/hosts when you click Update blocklists.',
             style: TextStyle(color: p.muted, fontSize: 13.5, height: 1.5),

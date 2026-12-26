@@ -427,33 +427,14 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
       widget.onSchedulesChanged(updated);
       widget.onRefreshState();
 
-      final perms = await NativeBridge.getPermissionsStatus();
       if (!mounted) return;
-      if (perms['accessibility'] != true) {
-        final p = widget.palette;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: p.surface2,
-            content: Text(
-              'Schedule saved. Enable Accessibility Guard so blocked apps redirect home automatically.',
-              style: TextStyle(color: p.text),
-            ),
-            action: SnackBarAction(
-              label: 'Enable',
-              textColor: p.accent,
-              onPressed: () => NativeBridge.requestPermission('accessibility'),
-            ),
-          ),
-        );
-      } else {
-        final p = widget.palette;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: p.surface2,
-            content: Text('Saved "$label" (${_formatMinutes(startMin)} – ${_formatMinutes(endMin)})', style: TextStyle(color: p.text)),
-          ),
-        );
-      }
+      final p = widget.palette;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: p.surface2,
+          content: Text('Saved "$label" (${_formatMinutes(startMin)} – ${_formatMinutes(endMin)})', style: TextStyle(color: p.text)),
+        ),
+      );
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -569,7 +550,6 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
   Widget build(BuildContext context) {
     super.build(context);
     final p = widget.palette;
-    final hasAccessibility = widget.permissions['accessibility'] == true;
     final activeCount = widget.schedules.where((s) => s['activeNow'] == true).length;
 
     return EmberResponsiveFrame(
@@ -624,34 +604,6 @@ class _SchedulesScreenState extends State<SchedulesScreen> with AutomaticKeepAli
             ),
           ),
           const SizedBox(height: 14),
-
-          if (!hasAccessibility) ...[
-            EmberCard(
-              p: p,
-              child: Row(
-                children: [
-                  Icon(Icons.accessibility_new_rounded, color: p.warning, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Accessibility Guard needed', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                        const SizedBox(height: 2),
-                        Text('Required to enforce app schedules automatically.', style: TextStyle(color: p.muted, fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: () => NativeBridge.requestPermission('accessibility'),
-                    child: Text('Enable', style: TextStyle(color: p.accent, fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
 
           // New Schedule Builder Card
           EmberCard(

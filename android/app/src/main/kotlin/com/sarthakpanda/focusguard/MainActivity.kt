@@ -380,7 +380,6 @@ class MainActivity : FlutterActivity() {
 
     private fun getPermissionsMap(): Map<String, Boolean> {
         val usageOk = UsageTrackingHelper.hasUsageStatsPermission(this)
-        val accOk = FocusGuardAccessibilityService.isConnected || isAccessibilityServiceEnabled()
         val vpnOk = VpnService.prepare(this) == null
         val overlayOk = Settings.canDrawOverlays(this)
         val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -394,7 +393,6 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) { true }
         return mapOf(
             "usageStats" to usageOk,
-            "accessibility" to accOk,
             "vpn" to vpnOk,
             "overlay" to overlayOk,
             "notifications" to notifOk,
@@ -402,16 +400,9 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val expected = "${packageName}/${FocusGuardAccessibilityService::class.java.name}"
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
-    }
-
     private fun handlePermissionRequest(type: String) {
         when (type) {
             "usageStats" -> startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "overlay" -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             "vpn" -> {
                 val prep = VpnService.prepare(this)
