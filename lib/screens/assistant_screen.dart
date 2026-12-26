@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/native_bridge.dart';
 import '../theme/ember_theme.dart';
 
-/// Replace with your dedicated Android Cloudflare Worker URL once deployed
-/// (backed by your separate Groq account API key). While empty, the Assistant
-/// automatically runs in private offline Local Coach mode using live phone stats.
+/// Dedicated Android Cloudflare Worker URL backed by your separate Groq account.
 const String kAndroidAssistantWorkerUrl = 'https://focusguardandroid-ai.sarthakpanda-1202.workers.dev';
 
 class _ChatMessage {
@@ -26,6 +24,7 @@ class AssistantScreen extends StatefulWidget {
   final Map<String, dynamic> summary;
   final Map<String, dynamic> appState;
   final VoidCallback? onOpenFocus;
+  final VoidCallback? onRefreshState;
 
   const AssistantScreen({
     super.key,
@@ -33,6 +32,7 @@ class AssistantScreen extends StatefulWidget {
     required this.summary,
     required this.appState,
     this.onOpenFocus,
+    this.onRefreshState,
   });
 
   @override
@@ -52,19 +52,15 @@ class _AssistantScreenState extends State<AssistantScreen>
   @override
   void initState() {
     super.initState();
-    final online = kAndroidAssistantWorkerUrl.trim().isNotEmpty;
     _messages.add(_ChatMessage(
       isUser: false,
       time: _nowLabel(),
-      text: online
-          ? 'FocusGuard AI is ready! Ask about your screen time, top apps, daily limit, or focus tips.'
-          : 'Focus Coach is running offline on your device.\n\n'
-            'Ask things like:\n'
-            '• "How much screen time today?"\n'
-            '• "What are my top apps?"\n'
-            '• "How much limit is left?"\n'
-            '• "Give me focus tips"\n\n'
-            '(Connect your Android Cloudflare Worker URL later for live Groq AI.)',
+      text: 'FocusGuard AI is ready.\n\n'
+          'Try asking:\n'
+          '• "Today summary" or "Top apps"\n'
+          '• "Start focus mode for 25 min"\n'
+          '• "Start strict focus for 1 min"\n'
+          '• "Pause focus" or "Stop focus"',
     ));
   }
 
@@ -92,6 +88,105 @@ class _AssistantScreenState extends State<AssistantScreen>
     return '${m}m';
   }
 
+  String _appDisplayName(Map app) {
+    final n = (app['name'] ?? app['label'] ?? app['appName'] ?? '').toString().trim();
+    if (n.isNotEmpty) return n;
+    final pkg = (app['packageName'] ?? 'App').toString();
+    final parts = pkg.split('.');
+    return parts.isNotEmpty ? parts.last : pkg;
+  }
+
+  /// Parses natural voice/chat Focus commands and executes them directly on Android!
+  Future<String?> _tryExecuteAction(String prompt) async {
+    final q = prompt.toLowerCase().trim();
+
+    // Stop focus
+    if (RegExp(r'\b(stop|end|cancel|turn off|disable)\b.*\b(focus|session|timer)\b').hasMatch(q)) {
+      final isActive = widget.appState['isActive'] == true;
+      if (!isActive) return 'No Focus session is running right now.';
+      final ok = await NativeBridge.stopFocus();
+      widget.onRefreshState?.call();
+      if (!ok) {
+        return 'Strict Mode is active, so this Focus session cannot be stopped early.';
+      }
+      return 'Focus Mode stopped. Your timer is back to ready.';
+    }
+
+    // Pause focus
+    if (RegExp(r'\b(pause|hold)\b.*\b(focus|session|timer)\b').hasMatch(q)) {
+      final isActive = widget.appState['isActive'] == true;
+      if (!isActive) return 'No Focus session is running right now.';
+      final ok = await NativeBridge.pauseFocus();
+      widget.onRefreshState?.call();
+      if (!ok) {
+        return 'Strict Mode is active, so this Focus session cannot be paused.';
+      }
+      return 'Focus Mode paused.';
+    }
+
+    // Resume focus
+    if (RegExp(r'\bresume\b.*\b(focus|session|timer)\b').hasMatch(q)) {
+      final ok = await NativeBridge.resumeFocus();
+      widget.onRefreshState?.call();
+      return ok ? 'Focus Mode resumed.' : 'No paused Focus session to resume.';
+    }
+
+    // Start focus / strict / pomodoro
+    final wantsStart = RegExp(r'\b(start|begin|turn on|enable|activate|launch)\b').hasMatch(q) &&
+        RegExp(r'\b(focus|strict|pomodoro|session|timer)\b').hasMatch(q);
+    if (wantsStart) {
+      final isStrict = q.contains('strict');
+      final isPomo = q.contains('pomodoro');
+
+      int minutes = 25;
+      final wordNums = {
+        'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
+        'ten': 10, 'fifteen': 15, 'twenty': 20, 'twenty five': 25,
+        'thirty': 30, 'forty five': 45, 'sixty': 60, 'ninety': 90,
+      };
+      final numMatch = RegExp(r'(\d+)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)?').firstMatch(q);
+      if (numMatch != null) {
+        final raw = int.tryParse(numMatch.group(1) ?? '') ?? 25;
+        final unit = (numMatch.group(2) ?? 'm');
+        minutes = unit.startsWith('h') ? raw * 60 : raw;
+      } else {
+        for (final entry in wordNums.entries) {
+          if (RegExp('\\b${entry.key}\\b').hasMatch(q)) {
+            minutes = entry.value;
+            break;
+          }
+        }
+      }
+      minutes = minutes.clamp(1, 720);
+
+      await NativeBridge.startFocus({
+        'minutes': minutes,
+        'blockSocial': true,
+        'blockAdult': true,
+        'blockGambling': true,
+        'blockApps': true,
+        'strictMode': isStrict,
+        'studyYouTubeOnly': false,
+        'studyTopics': '',
+        'pomodoroEnabled': isPomo,
+        'pomodoroBreakMin': 5,
+        'customDomains': '',
+        'customApps': '',
+      });
+      widget.onRefreshState?.call();
+
+      final modeLabel = isStrict
+          ? 'Strict Mode (cannot be paused or stopped early)'
+          : (isPomo ? 'Pomodoro Mode (with 5m breaks)' : 'Standard Focus Mode');
+      return 'Focus Mode started\n\n'
+          'Duration: $minutes minute${minutes == 1 ? '' : 's'}\n'
+          'Mode: $modeLabel\n'
+          'Blocking: Social, Adult, Gambling & distracting apps active.';
+    }
+
+    return null;
+  }
+
   String _buildLocalReply(String prompt) {
     final q = prompt.toLowerCase();
     final todaySec = (widget.summary['todayTotalSeconds'] as num?)?.toInt() ?? 0;
@@ -107,41 +202,45 @@ class _AssistantScreenState extends State<AssistantScreen>
         .toList();
 
     if (q.contains('top') || q.contains('app')) {
-      if (topApps.isEmpty) return 'No app usage recorded yet today. Use your phone for a minute and check back!';
+      if (topApps.isEmpty) return 'No app usage recorded yet today. Use your phone for a minute and check back.';
       final lines = topApps.asMap().entries.map((e) {
-        final name = (e.value['appName'] ?? e.value['packageName'] ?? 'App').toString();
+        final name = _appDisplayName(e.value);
         final sec = (e.value['seconds'] as num?)?.toInt() ?? 0;
-        return '${e.key + 1}. $name — ${_fmtSeconds(sec)}';
+        return '${e.key + 1}. $name: ${_fmtSeconds(sec)}';
       }).join('\n');
-      return 'Your top apps today:\n$lines';
+      return 'Your top apps today\n\n$lines';
     }
 
     if (q.contains('limit') || q.contains('left') || q.contains('remaining')) {
       if (leftSec >= 0) {
-        return 'You\'ve used ${_fmtSeconds(todaySec)} ($pct%) of your ${_fmtSeconds(limitSec)} daily limit.\n'
-            'Remaining today: ${_fmtSeconds(leftSec)}.';
+        return 'Daily limit status\n\n'
+            'Used: ${_fmtSeconds(todaySec)} ($pct%)\n'
+            'Daily limit: ${_fmtSeconds(limitSec)}\n'
+            'Remaining: ${_fmtSeconds(leftSec)}';
       }
-      return 'You\'re ${_fmtSeconds(-leftSec)} over your ${_fmtSeconds(limitSec)} daily limit ($pct% used).\n'
-          'Starting a Focus session can help you wind down.';
+      return 'Daily limit exceeded\n\n'
+          'Used: ${_fmtSeconds(todaySec)} ($pct%)\n'
+          'Over limit by: ${_fmtSeconds(-leftSec)}';
     }
 
     if (q.contains('streak') || q.contains('unlock')) {
-      return 'Current streak: $streak day${streak == 1 ? '' : 's'}.\n'
-          'Phone unlocks today: $unlocks.';
+      return 'Streak: $streak day${streak == 1 ? '' : 's'}\n'
+          'Phone unlocks today: $unlocks';
     }
 
-    if (q.contains('tip') || q.contains('focus') || q.contains('help')) {
-      return 'Quick focus tips:\n'
-          '• Keep phone out of reach during 25–45m Focus sessions.\n'
-          '• Lock distracting apps in a daily Schedule (e.g. 8:30 AM – 5:00 PM).\n'
-          '• Enable Strict Mode when you really need zero exits.';
+    if (q.contains('tip') || q.contains('help')) {
+      return 'Quick focus tips\n\n'
+          '• Keep your phone out of reach during 25 to 45 minute Focus sessions.\n'
+          '• Lock distracting apps in a daily Schedule (for example 8:30 AM to 5:00 PM).\n'
+          '• Turn on Strict Mode when you need zero early exits.';
     }
 
-    return 'Today\'s summary:\n'
-        '• Screen time: ${_fmtSeconds(todaySec)} ($pct% of ${_fmtSeconds(limitSec)})\n'
-        '• Unlocks: $unlocks\n'
-        '• Streak: $streak day${streak == 1 ? '' : 's'}\n'
-        '• Top app: ${topApps.isNotEmpty ? (topApps.first['appName'] ?? 'App') : 'None yet'}';
+    final topName = topApps.isNotEmpty ? _appDisplayName(topApps.first) : 'None yet';
+    return 'Today summary\n\n'
+        'Screen time: ${_fmtSeconds(todaySec)} ($pct% of ${_fmtSeconds(limitSec)})\n'
+        'Top app: $topName\n'
+        'Unlocks: $unlocks\n'
+        'Streak: $streak day${streak == 1 ? '' : 's'}';
   }
 
   Future<String> _queryWorker(String prompt) async {
@@ -153,7 +252,7 @@ class _AssistantScreenState extends State<AssistantScreen>
     final topApps = ((widget.summary['topApps'] as List?) ?? [])
         .whereType<Map>()
         .take(5)
-        .map((a) => '${a['appName'] ?? 'App'}: ${_fmtSeconds((a['seconds'] as num?)?.toInt() ?? 0)}')
+        .map((a) => '${_appDisplayName(a)}: ${_fmtSeconds((a['seconds'] as num?)?.toInt() ?? 0)}')
         .join(', ');
 
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
@@ -165,7 +264,9 @@ class _AssistantScreenState extends State<AssistantScreen>
           {
             'role': 'system',
             'content':
-                'You are FocusGuard AI inside the Android app. Be concise and helpful. '
+                'You are FocusGuard AI inside the Android app. Reply in clean plain structured text. '
+                'Do not use markdown asterisks, underscores, hashtags, or horizontal divider lines (---). '
+                'Never claim you started or stopped Focus Mode unless confirmed by the app. '
                 'User stats today: screen time ${_fmtSeconds(todaySec)}, daily limit ${_fmtSeconds(limitMin * 60)}, top apps: $topApps.',
           },
           {'role': 'user', 'content': prompt},
@@ -179,7 +280,7 @@ class _AssistantScreenState extends State<AssistantScreen>
           final reply = (json['reply'] as String).trim();
           final estTokens = ((prompt.length + reply.length) / 4).ceil() + 60;
           NativeBridge.recordAiUsage(estTokens);
-          return reply;
+          return _cleanFormatting(reply);
         }
       }
       return _buildLocalReply(prompt);
@@ -188,6 +289,23 @@ class _AssistantScreenState extends State<AssistantScreen>
     } finally {
       client.close();
     }
+  }
+
+  /// Strips raw markdown noise (*, _, ###, ---) so every reply looks clean and structured.
+  String _cleanFormatting(String raw) {
+    final lines = raw.replaceAll('\r\n', '\n').split('\n');
+    final out = <String>[];
+    for (var line in lines) {
+      final trimmed = line.trim();
+      if (RegExp(r'^[-_=]{3,}$').hasMatch(trimmed)) continue;
+      line = line.replaceAll(RegExp(r'^#{1,6}\s+'), '');
+      line = line.replaceAll(RegExp(r'^[-*]\s+'), '• ');
+      line = line.replaceAll('**', '');
+      line = line.replaceAll('__', '');
+      line = line.replaceAll('`', '');
+      out.add(line);
+    }
+    return out.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
   Future<void> _send([String? preset]) async {
@@ -201,7 +319,10 @@ class _AssistantScreenState extends State<AssistantScreen>
     });
     _scrollToBottom();
 
-    final reply = await _queryWorker(text);
+    // 1. First execute real FocusGuard actions locally (never hallucinate!)
+    final actionReply = await _tryExecuteAction(text);
+    final reply = actionReply ?? await _queryWorker(text);
+
     if (!mounted) return;
     setState(() {
       _messages.add(_ChatMessage(isUser: false, text: reply, time: _nowLabel()));
@@ -221,16 +342,62 @@ class _AssistantScreenState extends State<AssistantScreen>
     });
   }
 
+  Widget _buildStructuredMessage(String text, bool isUser, EmberPalette p) {
+    final baseColor = isUser ? Colors.white : p.text;
+    final mutedColor = isUser ? Colors.white70 : p.muted;
+    final lines = text.split('\n');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: lines.map((line) {
+        final t = line.trim();
+        if (t.isEmpty) return const SizedBox(height: 6);
+        final colonIdx = t.indexOf(':');
+        final isKeyVal = !isUser &&
+            colonIdx > 0 &&
+            colonIdx < 24 &&
+            !t.startsWith('http') &&
+            !t.startsWith('•') &&
+            !RegExp(r'^\d+\.').hasMatch(t);
+
+        if (isKeyVal) {
+          final key = t.substring(0, colonIdx + 1);
+          final val = t.substring(colonIdx + 1).trim();
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1.5),
+            child: RichText(
+              text: TextSpan(
+                style: TextStyle(color: baseColor, fontSize: 13.5, height: 1.38),
+                children: [
+                  TextSpan(text: '$key ', style: TextStyle(fontWeight: FontWeight.w700, color: mutedColor)),
+                  TextSpan(text: val),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final isList = t.startsWith('•') || RegExp(r'^\d+\.').hasMatch(t);
+        return Padding(
+          padding: EdgeInsets.only(top: 1.5, bottom: 1.5, left: isList ? 4 : 0),
+          child: Text(
+            t,
+            style: TextStyle(color: baseColor, fontSize: 13.5, height: 1.4),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final p = widget.palette;
-    final online = kAndroidAssistantWorkerUrl.trim().isNotEmpty;
     final quickPrompts = [
       'Today summary',
       'Top apps',
+      'Start 25m focus',
       'Limit left',
-      'Focus tips',
     ];
 
     return EmberResponsiveFrame(
@@ -257,10 +424,7 @@ class _AssistantScreenState extends State<AssistantScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Focus Assistant', style: TextStyle(color: p.text, fontSize: 15.5, fontWeight: FontWeight.w700)),
-                        Text(
-                          online ? 'Connected to Android AI Worker' : 'Offline Coach · Ready for Android AI key',
-                          style: TextStyle(color: p.muted, fontSize: 12),
-                        ),
+                        Text('Ready to help', style: TextStyle(color: p.muted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -327,14 +491,7 @@ class _AssistantScreenState extends State<AssistantScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          m.text,
-                          style: TextStyle(
-                            color: m.isUser ? Colors.white : p.text,
-                            fontSize: 13.5,
-                            height: 1.4,
-                          ),
-                        ),
+                        _buildStructuredMessage(m.text, m.isUser, p),
                         const SizedBox(height: 4),
                         Text(
                           m.time,
@@ -361,7 +518,7 @@ class _AssistantScreenState extends State<AssistantScreen>
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
                     decoration: InputDecoration(
-                      hintText: 'Ask about your screen time...',
+                      hintText: 'Ask or say "Start 25m focus"...',
                       hintStyle: TextStyle(color: p.muted),
                       filled: true,
                       fillColor: p.surface,

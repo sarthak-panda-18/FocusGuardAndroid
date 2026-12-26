@@ -478,6 +478,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                               summary: _summary,
                               appState: _state,
                               onOpenFocus: () => _selectTab(1),
+                              onRefreshState: _loadAll,
                             ),
                           ),
                           RepaintBoundary(
