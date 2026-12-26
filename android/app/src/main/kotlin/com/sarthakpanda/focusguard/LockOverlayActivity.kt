@@ -54,7 +54,6 @@ class LockOverlayActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // Strict lock: never drop back into the blocked app underneath!
         goToHomeLauncher()
     }
 
@@ -76,7 +75,7 @@ class LockOverlayActivity : Activity() {
                 return
             }
             if (BlocklistStore.getManualBlockedPackages(this).isNotEmpty()) {
-                countdownView?.text = "Manually blocked"
+                countdownView?.text = "Blocked in Focus-Guard"
                 return
             }
             finish()
@@ -92,99 +91,102 @@ class LockOverlayActivity : Activity() {
     }
 
     private fun renderContent(intent: Intent) {
-        val target = intent.getStringExtra("blocked_target") ?: "Distraction"
-        val reason = intent.getStringExtra("blocked_reason") ?: "Blocked during Focus Mode"
+        val target = intent.getStringExtra("blocked_target") ?: "This app"
+        val reason = intent.getStringExtra("blocked_reason") ?: "Paused to protect your focus"
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(68, 72, 68, 72)
-            setBackgroundColor(Color.parseColor("#0F1612"))
+            setPadding(64, 64, 64, 64)
+            setBackgroundColor(Color.parseColor("#0E0A08"))
         }
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(56, 60, 56, 56)
+            setPadding(60, 64, 60, 56)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#16201A"))
-                setStroke(2, Color.parseColor("#2D3F34"))
-                cornerRadius = 44f
+                setColor(Color.parseColor("#18110D"))
+                setStroke(2, Color.parseColor("#33251D"))
+                cornerRadius = 56f
             }
         }
 
-        val badge = TextView(this).apply {
-            text = "FOCUS SHIELD ACTIVE"
-            textSize = 11.5f
+        val brand = TextView(this).apply {
+            text = "Focus-Guard"
+            textSize = 12f
+            letterSpacing = 0.08f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#34D399"))
-            setPadding(36, 14, 36, 14)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E2B23"))
-                setStroke(2, Color.parseColor("#2D4F3B"))
-                cornerRadius = 999f
-            }
+            setTextColor(Color.parseColor("#FF9B42"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 20)
         }
 
         val title = TextView(this).apply {
-            text = "You cannot open this App right now"
+            text = "$target is paused"
             textSize = 23f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F2EFE9"))
+            setTextColor(Color.parseColor("#F5EDE6"))
             gravity = Gravity.CENTER
-            setPadding(0, 34, 0, 12)
         }
 
         val subtitle = TextView(this).apply {
-            text = "Make sure that you're focused Lad !!"
-            textSize = 16.5f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#34D399"))
+            text = "Stay focused — you can open it when you're done."
+            textSize = 14f
+            setTextColor(Color.parseColor("#A69589"))
+            gravity = Gravity.CENTER
+            setPadding(0, 14, 0, 10)
+        }
+
+        val detail = TextView(this).apply {
+            text = reason
+            textSize = 12f
+            setTextColor(Color.parseColor("#75665C"))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 18)
         }
 
-        val detail = TextView(this).apply {
-            text = "$target\n$reason"
-            textSize = 14.5f
-            setTextColor(Color.parseColor("#9BB0A2"))
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 26)
-        }
-
-        val countdown = TextView(this).apply {
-            textSize = 20f
+        val timer = TextView(this).apply {
+            text = ""
+            textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#F2EFE9"))
+            setTextColor(Color.parseColor("#FF9B42"))
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 38)
-        }.also { countdownView = it }
+            setPadding(0, 0, 0, 32)
+        }
+        countdownView = timer
 
-        val backBtn = Button(this).apply {
+        val btn = Button(this).apply {
             text = "Go to Home"
-            textSize = 15.5f
             isAllCaps = false
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(56, 30, 56, 30)
+            setPadding(64, 28, 64, 28)
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#166534"), Color.parseColor("#0F3D22"))
+                intArrayOf(Color.parseColor("#C2410C"), Color.parseColor("#FF8A1F"))
             ).apply {
-                cornerRadius = 32f
+                cornerRadius = 999f
             }
-            setOnClickListener {
-                goToHomeLauncher()
-            }
+            setOnClickListener { goToHomeLauncher() }
         }
 
-        card.addView(badge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        card.addView(brand)
         card.addView(title)
         card.addView(subtitle)
         card.addView(detail)
-        card.addView(countdown)
-        card.addView(backBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        card.addView(timer)
+        card.addView(btn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
-        root.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(card, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
         setContentView(root)
         updateCountdown()
     }

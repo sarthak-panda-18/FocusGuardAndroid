@@ -104,48 +104,60 @@ class FocusTimerService : Service() {
                 orientation = android.widget.LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(64, 64, 64, 64)
-                setBackgroundColor(Color.parseColor("#F50F1612"))
+                setBackgroundColor(Color.parseColor("#FA0E0A08"))
             }
             val card = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(52, 56, 52, 52)
+                setPadding(60, 64, 60, 56)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#16201A"))
-                    setStroke(2, Color.parseColor("#34D399"))
-                    cornerRadius = 44f
+                    setColor(Color.parseColor("#18110D"))
+                    setStroke(2, Color.parseColor("#33251D"))
+                    cornerRadius = 56f
                 }
             }
-            val title = TextView(this).apply {
-                text = "You cannot open this App right now"
-                textSize = 21f
+            val brand = TextView(this).apply {
+                text = "Focus-Guard"
+                textSize = 12f
+                letterSpacing = 0.08f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#F2EFE9"))
+                setTextColor(Color.parseColor("#FF9B42"))
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 20)
+            }
+            val title = TextView(this).apply {
+                text = "$target is paused"
+                textSize = 23f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#F5EDE6"))
                 gravity = Gravity.CENTER
             }
             val subtitle = TextView(this).apply {
-                text = "Make sure that you're focused Lad !!"
-                textSize = 15.5f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#34D399"))
+                text = "Stay focused — you can open it when you're done."
+                textSize = 14f
+                setTextColor(Color.parseColor("#A69589"))
                 gravity = Gravity.CENTER
-                setPadding(0, 12, 0, 8)
+                setPadding(0, 14, 0, 10)
             }
             val detail = TextView(this).apply {
-                text = "$target\n$reason"
-                textSize = 14f
-                setTextColor(Color.parseColor("#9BB0A2"))
+                text = reason
+                textSize = 12f
+                setTextColor(Color.parseColor("#75665C"))
                 gravity = Gravity.CENTER
-                setPadding(0, 8, 0, 30)
+                setPadding(0, 0, 0, 40)
             }
             val btn = android.widget.Button(this).apply {
                 text = "Go to Home"
                 isAllCaps = false
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
-                setPadding(44, 24, 44, 24)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#166534"))
-                    cornerRadius = 28f
+                setPadding(64, 28, 64, 28)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#C2410C"), Color.parseColor("#FF8A1F"))
+                ).apply {
+                    cornerRadius = 999f
                 }
                 setOnClickListener {
                     removeLockOverlay()
@@ -157,10 +169,14 @@ class FocusTimerService : Service() {
                     } catch (_: Exception) {}
                 }
             }
+            card.addView(brand)
             card.addView(title)
             card.addView(subtitle)
             card.addView(detail)
-            card.addView(btn)
+            card.addView(btn, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
             container.addView(card, android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
