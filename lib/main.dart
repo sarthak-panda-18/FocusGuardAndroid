@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'screens/assistant_screen.dart';
 import 'screens/atelier_signup_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/focus_screen.dart';
@@ -86,7 +87,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
     if (!_pageCtrl.hasClients) return;
     final page = _pageCtrl.page;
     if (page != null && (page - _pageProgress.value).abs() > 0.001) {
-      _pageProgress.value = page.clamp(0.0, 3.0);
+      _pageProgress.value = page.clamp(0.0, 4.0);
     }
   }
 
@@ -102,7 +103,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
           context: ctx,
           palette: p,
           permissions: _permissions,
-          onOpenSettings: () => _selectTab(3),
+          onOpenSettings: () => _selectTab(4),
         );
       });
     }
@@ -240,7 +241,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final isDark = _state['darkTheme'] == true;
     final p = isDark ? EmberPalette.dark : EmberPalette.light;
-    final pageTitles = ['Dashboard', 'Focus Mode', 'Schedules', 'Settings'];
+    final pageTitles = ['Dashboard', 'Focus Mode', 'Schedules', 'Assistant', 'Settings'];
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -472,6 +473,14 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                             ),
                           ),
                           RepaintBoundary(
+                            child: AssistantScreen(
+                              palette: p,
+                              summary: _summary,
+                              appState: _state,
+                              onOpenFocus: () => _selectTab(1),
+                            ),
+                          ),
+                          RepaintBoundary(
                             child: SettingsScreen(
                               palette: p,
                               state: _state,
@@ -523,7 +532,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final pillW = constraints.maxWidth / 4.0;
+                        final pillW = constraints.maxWidth / 5.0;
                         return ValueListenableBuilder<double>(
                           valueListenable: _pageProgress,
                           builder: (_, progress, _) {
@@ -556,7 +565,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                                       _NavPill(
                                         p: p,
                                         icon: Icons.grid_view_rounded,
-                                        label: 'Dashboard',
+                                        label: 'Home',
                                         proximity: (1.0 - (progress - 0).abs()).clamp(0.0, 1.0),
                                         onTap: () => _selectTab(0),
                                       ),
@@ -570,16 +579,23 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                                       _NavPill(
                                         p: p,
                                         icon: Icons.schedule_rounded,
-                                        label: 'Schedules',
+                                        label: 'Schedule',
                                         proximity: (1.0 - (progress - 2).abs()).clamp(0.0, 1.0),
                                         onTap: () => _selectTab(2),
                                       ),
                                       _NavPill(
                                         p: p,
-                                        icon: Icons.tune_rounded,
-                                        label: 'Settings',
+                                        icon: Icons.auto_awesome_rounded,
+                                        label: 'AI',
                                         proximity: (1.0 - (progress - 3).abs()).clamp(0.0, 1.0),
                                         onTap: () => _selectTab(3),
+                                      ),
+                                      _NavPill(
+                                        p: p,
+                                        icon: Icons.tune_rounded,
+                                        label: 'Settings',
+                                        proximity: (1.0 - (progress - 4).abs()).clamp(0.0, 1.0),
+                                        onTap: () => _selectTab(4),
                                       ),
                                     ],
                                   ),
