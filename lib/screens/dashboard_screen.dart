@@ -478,6 +478,66 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
             ),
             const SizedBox(height: 14),
 
+            // Daily Limit Milestone Alert Banner (50%, 75%, 100%+)
+            if (isTodaySummary && dailyLimitSeconds > 0 && selectedSec * 2 >= dailyLimitSeconds) ...[
+              Builder(builder: (context) {
+                final usagePct = ((selectedSec / dailyLimitSeconds) * 100).round();
+                final isOver = selectedSec >= dailyLimitSeconds;
+                final isHigh = usagePct >= 75 && !isOver;
+                final tint = isOver
+                    ? const Color(0xFFEF4444)
+                    : (isHigh ? p.warning : p.accent);
+                final title = isOver
+                    ? 'Daily limit reached · $usagePct%'
+                    : (isHigh ? 'Heads up · $usagePct% used' : 'Halfway alert · $usagePct% used');
+                final body = isOver
+                    ? 'You\'ve passed your $limitLabel daily limit (${_formatLimit(((selectedSec - dailyLimitSeconds) / 60).ceil())} over).'
+                    : '${_formatLimit(((remainingSec) / 60).ceil())} left of your $limitLabel daily limit today.';
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                  decoration: BoxDecoration(
+                    color: tint.withValues(alpha: p.isDark ? 0.14 : 0.10),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: tint.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isOver
+                            ? Icons.warning_amber_rounded
+                            : (isHigh ? Icons.notifications_active_outlined : Icons.timelapse_rounded),
+                        color: tint,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: TextStyle(color: p.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text(body, style: TextStyle(color: p.muted, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      if (isOver && widget.onOpenFocus != null) ...[
+                        const SizedBox(width: 8),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: tint,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          ),
+                          onPressed: widget.onOpenFocus,
+                          child: const Text('Focus', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+              const SizedBox(height: 14),
+            ],
+
             // 2 Clean Minimal Metric Tiles (matching reference: big bold stat + muted label)
             EmberEntrance(
               delayMs: 60,
