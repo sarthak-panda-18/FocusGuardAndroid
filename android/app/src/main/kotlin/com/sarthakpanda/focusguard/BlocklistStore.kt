@@ -338,6 +338,11 @@ object BlocklistStore {
                 editor.remove("manual_block_expiry_$pkg")
             }
         } else {
+            // Strict lock: refuse early unblock while a timed manual block is still active!
+            val leftMin = getManualBlockRemainingMinutes(context, pkg)
+            if (leftMin > 0) {
+                return
+            }
             manual.remove(pkg)
             focusSet.remove(pkg)
             editor.remove("manual_block_expiry_$pkg")

@@ -867,6 +867,19 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                                 borderRadius: BorderRadius.circular(8),
                                 onTap: () async {
                                   if (isBlocked) {
+                                    final leftMin = (app['manualBlockRemainingMinutes'] as num?)?.toInt() ?? 0;
+                                    if (leftMin > 0) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          backgroundColor: p.surface2,
+                                          content: Text(
+                                            '$name is locked for ${leftMin}m more — cannot unblock early.',
+                                            style: TextStyle(color: p.text),
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
                                     setState(() {
                                       app['isManuallyBlocked'] = false;
                                       app['isBlocked'] = false;

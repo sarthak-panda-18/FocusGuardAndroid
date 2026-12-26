@@ -395,6 +395,7 @@ object UsageTrackingHelper {
                 put("opens", opens)
                 put("isBlocked", blockedSet.contains(pkg))
                 put("isManuallyBlocked", manualBlockedSet.contains(pkg))
+                put("manualBlockRemainingMinutes", BlocklistStore.getManualBlockRemainingMinutes(context, pkg))
                 put("iconBase64", getAppIconBase64(context, pkg))
             })
         }
