@@ -6,7 +6,7 @@ import '../theme/ember_theme.dart';
 /// Replace with your dedicated Android Cloudflare Worker URL once deployed
 /// (backed by your separate Groq account API key). While empty, the Assistant
 /// automatically runs in private offline Local Coach mode using live phone stats.
-const String kAndroidAssistantWorkerUrl = '';
+const String kAndroidAssistantWorkerUrl = 'https://focusguardandroid-ai.sarthakpanda-1202.workers.dev';
 
 class _ChatMessage {
   final bool isUser;
