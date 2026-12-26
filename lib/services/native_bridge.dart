@@ -318,11 +318,17 @@ class NativeBridge {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  static Future<void> toggleBlockedPackage(String packageName, bool blocked, {bool instant = false}) async {
+  static Future<void> toggleBlockedPackage(
+    String packageName,
+    bool blocked, {
+    bool instant = false,
+    int durationMinutes = 0,
+  }) async {
     await _ch.invokeMethod('toggleBlockedPackage', {
       'packageName': packageName,
       'blocked': blocked,
       'instant': instant,
+      'durationMinutes': durationMinutes,
     });
   }
 

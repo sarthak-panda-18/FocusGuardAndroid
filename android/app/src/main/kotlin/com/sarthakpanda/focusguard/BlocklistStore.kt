@@ -294,22 +294,55 @@ object BlocklistStore {
     }
 
     fun getManualBlockedPackages(context: Context): MutableSet<String> {
-        val raw = prefs(context).getString("manual_blocked_pkgs", "") ?: ""
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        val p = prefs(context)
+        val raw = p.getString("manual_blocked_pkgs", "") ?: ""
+        val set = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        val now = System.currentTimeMillis()
+        val expired = set.filter { pkg ->
+            val exp = p.getLong("manual_block_expiry_$pkg", 0L)
+            exp > 0L && now >= exp
+        }
+        if (expired.isNotEmpty()) {
+            val e = p.edit()
+            val focusSet = getBlockedPackages(context)
+            for (pkg in expired) {
+                set.remove(pkg)
+                focusSet.remove(pkg)
+                e.remove("manual_block_expiry_$pkg")
+            }
+            e.putString("manual_blocked_pkgs", set.joinToString(","))
+                .putString("blocked_pkg_set", focusSet.joinToString(","))
+                .apply()
+        }
+        return set
     }
 
-    fun toggleManualBlockedPackage(context: Context, pkg: String, blocked: Boolean) {
+    fun getManualBlockRemainingMinutes(context: Context, pkg: String): Int {
+        val exp = prefs(context).getLong("manual_block_expiry_$pkg", 0L)
+        if (exp <= 0L) return 0
+        val leftMs = (exp - System.currentTimeMillis()).coerceAtLeast(0L)
+        return ((leftMs + 59_999L) / 60_000L).toInt()
+    }
+
+    fun toggleManualBlockedPackage(context: Context, pkg: String, blocked: Boolean, durationMinutes: Int = 0) {
         if (pkg.isBlank() || pkg == context.packageName || pkg == "com.android.settings") return
         val manual = getManualBlockedPackages(context)
         val focusSet = getBlockedPackages(context)
+        val editor = prefs(context).edit()
         if (blocked) {
             manual.add(pkg)
             focusSet.add(pkg)
+            if (durationMinutes > 0) {
+                editor.putLong("manual_block_expiry_$pkg", System.currentTimeMillis() + durationMinutes * 60_000L)
+            } else {
+                editor.remove("manual_block_expiry_$pkg")
+            }
         } else {
             manual.remove(pkg)
             focusSet.remove(pkg)
+            editor.remove("manual_block_expiry_$pkg")
         }
-        prefs(context).edit()
+        editor
             .putString("manual_blocked_pkgs", manual.joinToString(","))
             .putString("blocked_pkg_set", focusSet.joinToString(","))
             .apply()
@@ -1047,8 +1080,14 @@ object BlocklistStore {
 
         // 1. Instant manual blocks from Dashboard Top Apps (enforced 24/7 even when Focus Mode is off!)
         val manualBlocked = getManualBlockedPackages(context)
-        if (manualBlocked.contains(pkg) || manualBlocked.any { it.equals(pkg, ignoreCase = true) }) {
-            return "Blocked in Focus-Guard — tap Blocked on Dashboard to allow"
+        val matchedManual = manualBlocked.firstOrNull { it.equals(pkg, ignoreCase = true) }
+        if (matchedManual != null) {
+            val leftMin = getManualBlockRemainingMinutes(context, matchedManual)
+            return if (leftMin > 0) {
+                "Blocked for ${leftMin}m more"
+            } else {
+                "Blocked in Focus-Guard"
+            }
         }
 
         // 2. Recurring app schedules (e.g. 8:30 AM – 5:00 PM)

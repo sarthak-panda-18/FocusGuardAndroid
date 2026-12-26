@@ -866,13 +866,139 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                               InkWell(
                                 borderRadius: BorderRadius.circular(8),
                                 onTap: () async {
-                                  final next = !isBlocked;
+                                  if (isBlocked) {
+                                    setState(() {
+                                      app['isManuallyBlocked'] = false;
+                                      app['isBlocked'] = false;
+                                    });
+                                    await NativeBridge.toggleBlockedPackage(pkg, false, instant: true);
+                                    widget.onRefresh();
+                                    return;
+                                  }
+
+                                  int chosenMinutes = 30;
+                                  final customCtrl = TextEditingController(text: '30');
+                                  final pickedMinutes = await showModalBottomSheet<int>(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: p.surface,
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                                    ),
+                                    builder: (ctx) => StatefulBuilder(
+                                      builder: (ctx, setSheetState) {
+                                        final presets = [
+                                          (15, '15m'),
+                                          (30, '30m'),
+                                          (60, '1h'),
+                                          (120, '2h'),
+                                          (0, 'Until off'),
+                                        ];
+                                        return SafeArea(
+                                          child: Padding(
+                                            padding: EdgeInsets.fromLTRB(
+                                              20, 14, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom,
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Center(
+                                                  child: Container(
+                                                    width: 38,
+                                                    height: 4,
+                                                    decoration: BoxDecoration(
+                                                      color: p.border,
+                                                      borderRadius: BorderRadius.circular(2),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 14),
+                                                Text(
+                                                  'Block $name',
+                                                  style: TextStyle(color: p.text, fontSize: 18, fontWeight: FontWeight.w700),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  'Choose how long to keep this app paused.',
+                                                  style: TextStyle(color: p.muted, fontSize: 12.5),
+                                                ),
+                                                const SizedBox(height: 14),
+                                                Wrap(
+                                                  spacing: 8,
+                                                  runSpacing: 8,
+                                                  children: presets.map((pr) {
+                                                    final sel = chosenMinutes == pr.$1;
+                                                    return ChoiceChip(
+                                                      label: Text(pr.$2),
+                                                      selected: sel,
+                                                      selectedColor: p.heroMid,
+                                                      backgroundColor: p.surface2,
+                                                      side: BorderSide(color: sel ? p.heroBorder : p.border),
+                                                      labelStyle: TextStyle(
+                                                        color: sel ? Colors.white : p.text,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                      onSelected: (_) {
+                                                        setSheetState(() {
+                                                          chosenMinutes = pr.$1;
+                                                          if (pr.$1 > 0) customCtrl.text = '${pr.$1}';
+                                                        });
+                                                      },
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                                const SizedBox(height: 14),
+                                                TextField(
+                                                  controller: customCtrl,
+                                                  keyboardType: TextInputType.number,
+                                                  style: TextStyle(color: p.text),
+                                                  decoration: InputDecoration(
+                                                    labelText: 'Custom minutes (0 = until unblocked)',
+                                                    labelStyle: TextStyle(color: p.muted, fontSize: 12.5),
+                                                    filled: true,
+                                                    fillColor: p.surface2,
+                                                    border: OutlineInputBorder(
+                                                      borderRadius: BorderRadius.circular(14),
+                                                      borderSide: BorderSide(color: p.border),
+                                                    ),
+                                                  ),
+                                                  onChanged: (v) {
+                                                    final parsed = int.tryParse(v.trim());
+                                                    if (parsed != null && parsed >= 0) {
+                                                      setSheetState(() => chosenMinutes = parsed.clamp(0, 1440));
+                                                    }
+                                                  },
+                                                ),
+                                                const SizedBox(height: 16),
+                                                EmberHeroButton(
+                                                  p: p,
+                                                  label: chosenMinutes > 0
+                                                      ? 'Block for ${chosenMinutes}m'
+                                                      : 'Block until unblocked',
+                                                  onPressed: () => Navigator.pop(ctx, chosenMinutes),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  );
+                                  customCtrl.dispose();
+                                  if (pickedMinutes == null) return;
+
                                   setState(() {
-                                    app['isManuallyBlocked'] = next;
-                                    app['isBlocked'] = next;
+                                    app['isManuallyBlocked'] = true;
+                                    app['isBlocked'] = true;
                                   });
-                                  await NativeBridge.toggleBlockedPackage(pkg, next, instant: true);
-                                  if (next && context.mounted) {
+                                  await NativeBridge.toggleBlockedPackage(
+                                    pkg,
+                                    true,
+                                    instant: true,
+                                    durationMinutes: pickedMinutes,
+                                  );
+                                  if (context.mounted) {
                                     final perms = await NativeBridge.getPermissionsStatus();
                                     if (perms['overlay'] != true && context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(

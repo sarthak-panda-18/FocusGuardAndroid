@@ -261,9 +261,10 @@ class MainActivity : FlutterActivity() {
                     val pkg = call.argument<String>("packageName") ?: ""
                     val blocked = call.argument<Boolean>("blocked") ?: true
                     val instant = call.argument<Boolean>("instant") ?: false
+                    val durationMinutes = (call.argument<Number>("durationMinutes")?.toInt()) ?: 0
                     if (pkg.isNotEmpty()) {
                         if (instant) {
-                            BlocklistStore.toggleManualBlockedPackage(applicationContext, pkg, blocked)
+                            BlocklistStore.toggleManualBlockedPackage(applicationContext, pkg, blocked, durationMinutes)
                         } else {
                             BlocklistStore.toggleBlockedPackage(applicationContext, pkg, blocked)
                         }
