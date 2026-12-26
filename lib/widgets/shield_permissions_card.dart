@@ -97,8 +97,8 @@ class ShieldPermissionsCard extends StatelessWidget {
           ),
           ShieldPermissionRow(
             p: p,
-            title: 'Battery Unrestricted',
-            sub: 'Prevents phone OS from killing blocking in background',
+            title: 'Keep Blocking Alive',
+            sub: 'Low-power (<1%/day) — stops OS from pausing Focus timers',
             granted: permissions['battery'] == true,
             onGrant: () => NativeBridge.requestPermission('battery'),
           ),
@@ -250,8 +250,8 @@ Future<void> showStartupPermissionsSheet({
                 ),
                 ShieldPermissionRow(
                   p: p,
-                  title: 'Battery Unrestricted',
-                  sub: 'Keeps schedules & Focus Mode alive in background',
+                  title: 'Keep Blocking Alive',
+                  sub: 'Low-power (<1%/day) — stops OS from pausing timers',
                   granted: permissions['battery'] == true,
                   onGrant: () => NativeBridge.requestPermission('battery'),
                 ),

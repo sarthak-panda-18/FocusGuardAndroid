@@ -11,6 +11,7 @@ import 'services/native_bridge.dart';
 import 'theme/ember_theme.dart';
 import 'widgets/ember_preloader.dart';
 import 'widgets/shield_permissions_card.dart';
+import 'widgets/snow_overlay.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,8 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
   bool _showOnboarding = false;
   bool _showSignup = false;
   bool _preloaderSound = true;
+  bool _snowEnabled = true;
+  int _dailyLimitTrigger = 0;
 
   Map<String, dynamic> _state = {};
   Map<String, dynamic> _summary = {};
@@ -142,7 +145,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
       setState(() {
         _preloaderSound = _state['preloaderSound'] != false;
         _showOnboarding = _state['onboardingDone'] != true;
-        _showSignup = _state['accountCreated'] != true;
+        _showSignup = false; // Skip login/signup page on startup for instant access
       });
     }
   }
@@ -351,6 +354,25 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                             const SizedBox(width: 8),
                             InkWell(
                               borderRadius: BorderRadius.circular(12),
+                              onTap: () => setState(() => _snowEnabled = !_snowEnabled),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: p.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: p.border),
+                                ),
+                                child: Icon(
+                                  Icons.ac_unit_rounded,
+                                  color: p.text.withValues(alpha: _snowEnabled ? 0.92 : 0.36),
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(12),
                               onTap: _toggleTheme,
                               child: Container(
                                 width: 38,
@@ -401,6 +423,7 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                               onRefresh: _loadAll,
                               onOpenFocus: () => _selectTab(1),
                               onOpenSchedules: () => _selectTab(2),
+                              openDailyLimitTrigger: _dailyLimitTrigger,
                             ),
                           ),
                           RepaintBoundary(
@@ -455,12 +478,26 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                               permissions: _permissions,
                               onRefreshState: _loadAll,
                               onOpenSignup: () => setState(() => _showSignup = true),
+                              onOpenDailyLimit: () {
+                                _selectTab(0);
+                                Future.delayed(const Duration(milliseconds: 260), () {
+                                  if (mounted) setState(() => _dailyLimitTrigger++);
+                                });
+                              },
                             ),
                           ),
                         ],
                       ),
                     ),
                   ],
+                ),
+              ),
+
+              // Subtle click-through Christmas snow particles overlay
+              Positioned.fill(
+                child: SnowOverlay(
+                  enabled: _snowEnabled && !_showPreloader,
+                  isDark: isDark,
                 ),
               ),
 

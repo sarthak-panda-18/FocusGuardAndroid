@@ -9,6 +9,7 @@ class SettingsScreen extends StatefulWidget {
   final Map<String, bool> permissions;
   final VoidCallback onRefreshState;
   final VoidCallback? onOpenSignup;
+  final VoidCallback? onOpenDailyLimit;
 
   const SettingsScreen({
     super.key,
@@ -17,6 +18,7 @@ class SettingsScreen extends StatefulWidget {
     required this.permissions,
     required this.onRefreshState,
     this.onOpenSignup,
+    this.onOpenDailyLimit,
   });
 
   @override
@@ -229,6 +231,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 10),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  onTap: widget.onOpenDailyLimit,
                   title: Text('Daily Screen Time Limit', style: TextStyle(color: p.text, fontSize: 14.5, fontWeight: FontWeight.w600)),
                   subtitle: Text(
                     () {
@@ -239,7 +242,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }(),
                     style: TextStyle(color: p.muted, fontSize: 12),
                   ),
-                  trailing: Text('Tap ring on Dashboard', style: TextStyle(color: p.accent, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Tap to adjust', style: TextStyle(color: p.accent, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 2),
+                      Icon(Icons.chevron_right_rounded, color: p.accent, size: 18),
+                    ],
+                  ),
                 ),
               ],
             ),

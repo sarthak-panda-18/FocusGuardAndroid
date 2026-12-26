@@ -15,6 +15,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onRefresh;
   final VoidCallback? onOpenFocus;
   final VoidCallback? onOpenSchedules;
+  final int openDailyLimitTrigger;
 
   const DashboardScreen({
     super.key,
@@ -28,6 +29,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onRefresh,
     this.onOpenFocus,
     this.onOpenSchedules,
+    this.openDailyLimitTrigger = 0,
   });
 
   @override
@@ -39,6 +41,18 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.openDailyLimitTrigger != oldWidget.openDailyLimitTrigger &&
+        widget.openDailyLimitTrigger > 0) {
+      final currentMinutes = ((widget.appState['dailyLimitMinutes'] as num?)?.toInt() ?? 360).clamp(30, 720);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openDailyLimitSheet(currentMinutes);
+      });
+    }
+  }
 
   Uint8List? _decodeIcon(String pkg, String b64) {
     if (b64.isEmpty) return null;
