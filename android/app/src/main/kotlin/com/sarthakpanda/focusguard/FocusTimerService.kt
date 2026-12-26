@@ -47,7 +47,8 @@ class FocusTimerService : Service() {
 
     private val watchdogRunnable = object : Runnable {
         override fun run() {
-            val hasRules = BlocklistStore.hasAnyActiveBlockRules(applicationContext)
+            val isEmergency = BlocklistStore.prefs(applicationContext).getBoolean("is_emergency_break", false)
+            val hasRules = !isEmergency && BlocklistStore.hasAnyActiveBlockRules(applicationContext)
             if (hasRules) {
                 val now = System.currentTimeMillis()
                 val fgPkg = UsageTrackingHelper.getCurrentForegroundPackage(applicationContext)
@@ -221,9 +222,13 @@ class FocusTimerService : Service() {
                 val endMs = prefs.getLong("end_time_ms", 0L)
                 val remainSec = ((endMs - System.currentTimeMillis()) / 1000L).toInt()
                 if (remainSec <= 0) {
+                    val isEmergency = prefs.getBoolean("is_emergency_break", false)
                     val pomo = prefs.getBoolean("pomodoro_enabled", false)
                     val isBreak = prefs.getBoolean("is_break_phase", false)
-                    if (pomo && !isBreak) {
+                    if (isEmergency) {
+                        BlocklistStore.endEmergencyBreakAndResumeStrict(applicationContext)
+                        ensureVpnStartedIfPrepared()
+                    } else if (pomo && !isBreak) {
                         val breakMin = prefs.getInt("pomodoro_break_min", 5).coerceIn(1, 60)
                         prefs.edit()
                             .putBoolean("is_break_phase", true)

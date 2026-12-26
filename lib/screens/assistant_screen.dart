@@ -25,6 +25,8 @@ class AssistantScreen extends StatefulWidget {
   final Map<String, dynamic> appState;
   final VoidCallback? onOpenFocus;
   final VoidCallback? onRefreshState;
+  final ValueChanged<int>? onNavigateTab;
+  final ValueChanged<bool>? onSetDarkTheme;
 
   const AssistantScreen({
     super.key,
@@ -33,6 +35,8 @@ class AssistantScreen extends StatefulWidget {
     required this.appState,
     this.onOpenFocus,
     this.onRefreshState,
+    this.onNavigateTab,
+    this.onSetDarkTheme,
   });
 
   @override
@@ -99,6 +103,88 @@ class _AssistantScreenState extends State<AssistantScreen>
   /// Parses natural voice/chat Focus commands and executes them directly on Android!
   Future<String?> _tryExecuteAction(String prompt) async {
     final q = prompt.toLowerCase().trim();
+
+    // Emergency break during Strict Mode
+    if (RegExp(r'\b(emergency|urgent)\b.*\b(break|pause|exit|stop)\b').hasMatch(q)) {
+      final ok = await NativeBridge.startEmergencyBreak();
+      widget.onRefreshState?.call();
+      if (ok) {
+        return 'Emergency break started\n\nDuration: 5 minutes\nBlocking is paused temporarily and Strict Mode will resume automatically when the 5 minutes end.';
+      }
+      return 'Emergency break is only available once per active Strict Mode session.';
+    }
+
+    // Daily screen time limit command: "set daily limit to 4 hours" / "change limit to 240 min"
+    if (RegExp(r'\b(set|change|update)\b.*\blimit\b').hasMatch(q)) {
+      final m = RegExp(r'(\d+)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)?').firstMatch(q);
+      if (m != null) {
+        final raw = int.tryParse(m.group(1) ?? '') ?? 6;
+        final unit = (m.group(2) ?? 'h');
+        final mins = (unit.startsWith('m') ? raw : raw * 60).clamp(30, 720);
+        await NativeBridge.updateSettings({'daily_limit_minutes': mins});
+        widget.onRefreshState?.call();
+        final h = mins ~/ 60;
+        final rem = mins % 60;
+        final label = h > 0 && rem > 0 ? '${h}h ${rem}m' : (h > 0 ? '${h}h' : '${rem}m');
+        return 'Daily screen time limit updated\n\nNew limit: $label per day';
+      }
+    }
+
+    // Theme toggle: "turn on dark mode" / "switch to light theme"
+    if (RegExp(r'\b(dark|light)\b.*\b(mode|theme)\b').hasMatch(q)) {
+      final wantsDark = q.contains('dark');
+      widget.onSetDarkTheme?.call(wantsDark);
+      return wantsDark ? 'Switched to Dark Mode.' : 'Switched to Light Mode.';
+    }
+
+    // Navigation commands: "open dashboard/focus/schedules/settings"
+    if (RegExp(r'\b(open|go to|show)\b').hasMatch(q)) {
+      if (q.contains('dashboard') || q.contains('home')) {
+        widget.onNavigateTab?.call(0);
+        return 'Opening Dashboard.';
+      }
+      if (q.contains('focus')) {
+        widget.onNavigateTab?.call(1);
+        return 'Opening Focus Mode.';
+      }
+      if (q.contains('schedule') || q.contains('reminder')) {
+        widget.onNavigateTab?.call(2);
+        return 'Opening Schedules.';
+      }
+      if (q.contains('setting')) {
+        widget.onNavigateTab?.call(4);
+        return 'Opening Settings.';
+      }
+    }
+
+    // Add reminder: "remind me to study dsa at 7 pm" / "add daily reminder gym at 6:30 am"
+    if (RegExp(r'\b(remind|reminder)\b').hasMatch(q) && q.contains('at')) {
+      final timeMatch = RegExp(r'\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b').firstMatch(q);
+      if (timeMatch != null) {
+        var hr = int.tryParse(timeMatch.group(1) ?? '') ?? 19;
+        final min = (int.tryParse(timeMatch.group(2) ?? '') ?? 0).clamp(0, 59);
+        final ap = timeMatch.group(3);
+        if (ap == 'pm' && hr < 12) hr += 12;
+        if (ap == 'am' && hr == 12) hr = 0;
+        final isDaily = q.contains('daily') || q.contains('every day') || q.contains('everyday');
+        final now = DateTime.now();
+        var target = DateTime(now.year, now.month, now.day, hr, min);
+        if (target.isBefore(now)) target = target.add(const Duration(days: 1));
+        var title = prompt
+            .replaceAll(RegExp(r'^(remind me to|add (a )?(daily )?reminder (to |for )?)', caseSensitive: false), '')
+            .replaceAll(RegExp(r'\s+at\s+\d{1,2}(:\d{2})?\s*(am|pm)?.*$', caseSensitive: false), '')
+            .trim();
+        if (title.isEmpty) title = 'Focus session';
+        await NativeBridge.addReminder(
+          title: title,
+          eventAtMs: target.millisecondsSinceEpoch,
+          preAlertMinutes: 5,
+          repeatDaysMask: isDaily ? 127 : 0,
+        );
+        widget.onRefreshState?.call();
+        return 'Reminder created\n\nTask: $title\nTime: ${hr.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}\nRepeat: ${isDaily ? 'Every day' : 'Once'}';
+      }
+    }
 
     // Stop focus
     if (RegExp(r'\b(stop|end|cancel|turn off|disable)\b.*\b(focus|session|timer)\b').hasMatch(q)) {

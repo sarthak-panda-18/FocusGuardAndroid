@@ -230,6 +230,8 @@ object BlocklistStore {
             put("blockGambling", p.getBoolean("block_gambling", true))
             put("blockApps", p.getBoolean("block_apps", true))
             put("strictMode", p.getBoolean("strict_mode", false))
+            put("isEmergencyBreak", p.getBoolean("is_emergency_break", false))
+            put("emergencyBreakUsed", p.getBoolean("emergency_break_used", false))
             put("studyYouTubeOnly", p.getBoolean("study_yt_only", false))
             put("studyTopics", p.getString("study_topics", "") ?: "")
             put("selectedStudyFieldIndex", p.getInt("study_field_idx", 0))
@@ -490,11 +492,17 @@ object BlocklistStore {
             .putBoolean("block_gambling", blockGambling)
             .putBoolean("block_apps", blockApps)
             .putBoolean("strict_mode", strictMode)
+            .putBoolean("is_emergency_break", false)
+            .putBoolean("emergency_break_used", false)
+            .putInt("emergency_resume_remaining_sec", 0)
             .putBoolean("study_yt_only", studyYouTubeOnly)
             .putString("study_topics", studyTopics)
             .putBoolean("pomodoro_enabled", pomodoroEnabled)
             .putInt("pomodoro_break_min", pomodoroBreakMin.coerceIn(1, 60))
             .putBoolean("is_break_phase", false)
+            .putBoolean("is_emergency_break", false)
+            .putBoolean("emergency_break_used", false)
+            .putInt("emergency_resume_remaining_sec", 0)
             .putString("custom_domains", customDomains)
             .putString("custom_apps", customApps)
             .apply()
@@ -527,6 +535,33 @@ object BlocklistStore {
         return newEndMs
     }
 
+    fun startEmergencyBreak(context: Context): Boolean {
+        val p = prefs(context)
+        if (!p.getBoolean("is_active", false) || !p.getBoolean("strict_mode", false)) return false
+        if (p.getBoolean("is_emergency_break", false) || p.getBoolean("emergency_break_used", false)) return false
+        val remSec = ((p.getLong("end_time_ms", 0L) - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(1)
+        p.edit()
+            .putBoolean("is_emergency_break", true)
+            .putBoolean("emergency_break_used", true)
+            .putInt("emergency_resume_remaining_sec", remSec)
+            .putBoolean("is_paused", false)
+            .putLong("end_time_ms", System.currentTimeMillis() + 5 * 60_000L)
+            .putInt("total_seconds", 5 * 60)
+            .apply()
+        return true
+    }
+
+    fun endEmergencyBreakAndResumeStrict(context: Context) {
+        val p = prefs(context)
+        val savedSec = p.getInt("emergency_resume_remaining_sec", 60).coerceAtLeast(1)
+        p.edit()
+            .putBoolean("is_emergency_break", false)
+            .putInt("emergency_resume_remaining_sec", 0)
+            .putLong("end_time_ms", System.currentTimeMillis() + savedSec * 1000L)
+            .putInt("total_seconds", savedSec)
+            .apply()
+    }
+
     fun stopFocusSession(context: Context, completed: Boolean) {
         val p = prefs(context)
         val workedMin = p.getInt("selected_minutes", 45)
@@ -536,6 +571,9 @@ object BlocklistStore {
             .putInt("paused_remaining_sec", 0)
             .putLong("end_time_ms", 0L)
             .putBoolean("is_break_phase", false)
+            .putBoolean("is_emergency_break", false)
+            .putBoolean("emergency_break_used", false)
+            .putInt("emergency_resume_remaining_sec", 0)
         if (completed) {
             val today = todayKey()
             val lastDay = p.getString("last_streak_day", "") ?: ""

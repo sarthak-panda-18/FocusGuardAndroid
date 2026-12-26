@@ -314,6 +314,18 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(true)
                 }
+                "startEmergencyBreak" -> {
+                    val ok = BlocklistStore.startEmergencyBreak(applicationContext)
+                    if (ok) {
+                        try {
+                            stopService(Intent(applicationContext, FocusVpnService::class.java).apply {
+                                action = FocusVpnService.ACTION_STOP
+                            })
+                        } catch (_: Exception) {}
+                        startTimerService()
+                    }
+                    result.success(ok)
+                }
                 "stopFocus" -> {
                     val strict = BlocklistStore.prefs(this).getBoolean("strict_mode", false)
                     if (strict) {

@@ -66,6 +66,22 @@ class _FocusScreenState extends State<FocusScreen> with AutomaticKeepAliveClient
     super.didUpdateWidget(oldWidget);
     if (!_hydrated && widget.state.isNotEmpty) {
       _syncFromState();
+      return;
+    }
+    // Always sync live session flags (strictMode, selectedMinutes, pomodoro) when changed externally (e.g. by AI Assistant!)
+    final o = oldWidget.state;
+    final n = widget.state;
+    if (n['strictMode'] != o['strictMode'] ||
+        n['isActive'] != o['isActive'] ||
+        n['selectedMinutes'] != o['selectedMinutes'] ||
+        n['pomodoroEnabled'] != o['pomodoroEnabled']) {
+      _strictMode = n['strictMode'] == true;
+      _pomodoroEnabled = n['pomodoroEnabled'] == true;
+      final minVal = ((n['selectedMinutes'] as num?)?.toInt() ?? _selectedMinutes).clamp(1, 720);
+      if (minVal != _selectedMinutes) {
+        _selectedMinutes = minVal;
+        _customMinCtrl.text = '$_selectedMinutes';
+      }
     }
   }
 
@@ -392,11 +408,52 @@ class _FocusScreenState extends State<FocusScreen> with AutomaticKeepAliveClient
                   onPressed: _busy ? null : _toggleSession,
                 )
               else if (_strictMode)
-                EmberHeroButton(
-                  p: p,
-                  label: 'Locked (Strict Mode)',
-                  icon: Icons.lock,
-                  onPressed: _busy ? null : _toggleSession,
+                Column(
+                  children: [
+                    EmberHeroButton(
+                      p: p,
+                      label: widget.state['isEmergencyBreak'] == true
+                          ? 'Emergency break (5m active)'
+                          : 'Locked (Strict Mode)',
+                      icon: widget.state['isEmergencyBreak'] == true
+                          ? Icons.pause_circle_outline_rounded
+                          : Icons.lock,
+                      onPressed: _busy ? null : _toggleSession,
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: widget.state['emergencyBreakUsed'] == true ? p.muted : p.warning,
+                          side: BorderSide(color: p.border),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: (_busy || widget.state['emergencyBreakUsed'] == true)
+                            ? null
+                            : () async {
+                                setState(() => _busy = true);
+                                final ok = await NativeBridge.startEmergencyBreak();
+                                if (!mounted) return;
+                                setState(() {
+                                  _busy = false;
+                                  _statusMessage = ok
+                                      ? '5-minute emergency break started. Strict Mode resumes automatically.'
+                                      : 'Emergency break already used for this session.';
+                                });
+                                widget.onRefreshState();
+                              },
+                        icon: const Icon(Icons.timer_outlined, size: 18),
+                        label: Text(
+                          widget.state['emergencyBreakUsed'] == true
+                              ? 'Emergency break used'
+                              : 'Emergency break (5 min)',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
                 )
               else
                 Row(

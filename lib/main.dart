@@ -479,6 +479,13 @@ class _FocusGuardAppState extends State<FocusGuardApp> with WidgetsBindingObserv
                               appState: _state,
                               onOpenFocus: () => _selectTab(1),
                               onRefreshState: _loadAll,
+                              onNavigateTab: _selectTab,
+                              onSetDarkTheme: (dark) async {
+                                await NativeBridge.updateSettings({'dark_theme': dark});
+                                if (mounted) {
+                                  setState(() => _state['darkTheme'] = dark);
+                                }
+                              },
                             ),
                           ),
                           RepaintBoundary(

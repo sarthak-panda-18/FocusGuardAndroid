@@ -27,6 +27,10 @@ class NativeBridge {
     } catch (_) {}
   }
 
+  static Future<bool> startEmergencyBreak() async {
+    return (await _ch.invokeMethod<bool>('startEmergencyBreak')) ?? false;
+  }
+
   static Future<void> resetAiUsage() async {
     try {
       await _ch.invokeMethod('resetAiUsage');
